@@ -1,9 +1,12 @@
 import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-router";
-import { AuthProvider } from "@/lib/auth/provider";
-import { PreviewHostBridge } from "@/components/preview-host-bridge";
 import appCss from "../styles.css?url";
 
 const APP_NAME = "BrailleSolo";
+
+/** Public file URL. `BASE_URL` is `/` in dev. */
+function publicAsset(path: string): string {
+  return `${import.meta.env.BASE_URL}${path.replace(/^\//, "")}`;
+}
 
 export const Route = createRootRoute({
   head: () => ({
@@ -18,10 +21,8 @@ export const Route = createRootRoute({
       { name: "theme-color", content: "#10120e" },
     ],
     links: [
-      { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
+      { rel: "icon", type: "image/svg+xml", href: publicAsset("favicon.svg") },
       { rel: "stylesheet", href: appCss },
-      { rel: "manifest", href: "/__grok/manifest.webmanifest" },
-      { rel: "apple-touch-icon", href: "/__grok/icon-180.png" },
     ],
   }),
   component: () => (
@@ -36,11 +37,7 @@ export const Route = createRootRoute({
               '(function(){try{if(localStorage.getItem("braillesolo.theme")==="light")document.documentElement.classList.remove("dark");}catch(e){}})();',
           }}
         />
-        {/* Keep this bridge — lets the Grok preview chrome drive the app; noops when not embedded. */}
-        <PreviewHostBridge />
-        <AuthProvider>
-          <Outlet />
-        </AuthProvider>
+        <Outlet />
         <Scripts />
       </body>
     </html>

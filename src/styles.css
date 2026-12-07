@@ -1,11 +1,17 @@
-@import url("https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560;9..144,650&family=Outfit:wght@400;500;600&display=swap");
 @import "tailwindcss";
+@import "@fontsource/outfit/latin-400.css";
+@import "@fontsource/outfit/latin-500.css";
+@import "@fontsource/outfit/latin-600.css";
+@import "@fontsource/outfit/latin-ext-400.css";
+@import "@fontsource/outfit/latin-ext-500.css";
+@import "@fontsource/outfit/latin-ext-600.css";
+@import "@fontsource-variable/fraunces/opsz.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --font-sans: "Outfit", system-ui, sans-serif;
-  --font-serif: "Fraunces", Georgia, serif;
+  --font-serif: "Fraunces Variable", Georgia, serif;
 
   --color-canvas: #f3efe6;
   --color-paper: #fffdf8;
@@ -53,6 +59,10 @@ html.dark {
   html,
   body {
     min-height: 100%;
+  }
+
+  .font-serif {
+    font-weight: 560;
   }
 
   body {
