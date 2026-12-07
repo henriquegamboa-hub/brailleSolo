@@ -3,7 +3,7 @@ import appCss from "../styles.css?url";
 
 const APP_NAME = "BrailleSolo";
 
-/** Public file URL. `BASE_URL` is `/` in dev. */
+/** Public file URL. `BASE_URL` is `/` in dev and `/<repo>/` on GitHub Pages. */
 function publicAsset(path: string): string {
   return `${import.meta.env.BASE_URL}${path.replace(/^\//, "")}`;
 }
