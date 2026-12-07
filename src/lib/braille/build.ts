@@ -1,0 +1,136 @@
+import type { BrailleTable, DrillItem, SessionConfig } from "./types";
+import { SENTENCES } from "./corpus";
+
+export type BuildResult =
+  | { ok: true; items: DrillItem[]; dropped: string[] }
+  | { ok: false; error: string };
+
+const TEXT_TARGETS: Record<SessionConfig["textLength"], number> = {
+  short: 48,
+  medium: 110,
+  long: 220,
+};
+
+export function normalizeText(raw: string): string {
+  return raw
+    .replaceAll("\u00a0", " ")
+    .replaceAll("\u202f", " ")
+    .replaceAll("\r\n", "\n")
+    .replaceAll("\r", "\n")
+    .replace(/[ \t]*\n[ \t]*/g, " ")
+    .replace(/ {2,}/g, " ")
+    .trim();
+}
+
+export function previewImport(text: string, table: BrailleTable): { count: number; dropped: string[] } {
+  const dropped: string[] = [];
+  const seen = new Set<string>();
+  let count = 0;
+  for (const ch of normalizeText(text)) {
+    if (table.byChar.has(ch)) count++;
+    else if (!seen.has(ch)) {
+      seen.add(ch);
+      dropped.push(ch);
+    }
+  }
+  return { count, dropped };
+}
+
+export function startIssue(config: SessionConfig, table: BrailleTable): string | null {
+  if (config.source === "import") {
+    if (!normalizeText(config.importText)) return "Collez un texte pour commencer.";
+    if (previewImport(config.importText, table).count === 0) {
+      return "Aucun caractère de ce texte n'est dans la table.";
+    }
+    return null;
+  }
+  if (config.content === "chars" && !table.entries.some((entry) => config.groups.includes(entry.group))) {
+    return "Choisissez au moins une famille de caractères.";
+  }
+  return null;
+}
+
+function shuffle<T>(list: readonly T[]): T[] {
+  const copy = list.slice();
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const a = copy[i]!;
+    copy[i] = copy[j]!;
+    copy[j] = a;
+  }
+  return copy;
+}
+
+function sampleChars(pool: { char: string; mask: number }[], n: number): DrillItem[] {
+  const out: DrillItem[] = [];
+  let bag: { char: string; mask: number }[] = [];
+  let guard = 0;
+  while (out.length < n && guard < n * 30) {
+    guard++;
+    if (bag.length === 0) bag = shuffle(pool);
+    const next = bag.pop();
+    if (!next) break;
+    const prev = out[out.length - 1];
+    if (prev && prev.char === next.char && pool.length > 1 && bag.length > 0) {
+      bag.unshift(next);
+      continue;
+    }
+    out.push({ char: next.char, mask: next.mask });
+  }
+  return out;
+}
+
+function pickCorpus(target: number, table: BrailleTable): string {
+  const usable = SENTENCES.filter((sentence) => [...sentence].every((ch) => table.byChar.has(ch)));
+  if (usable.length === 0) return "";
+  const bag = shuffle(usable);
+  let text = "";
+  for (let i = 0; i < bag.length * 4 && text.length < target; i++) {
+    const sentence = bag[i % bag.length]!;
+    text = text ? `${text} ${sentence}` : sentence;
+  }
+  if (text.length > target + 40) {
+    const cut = text.lastIndexOf(" ", target + 24);
+    if (cut > 24) text = text.slice(0, cut);
+  }
+  return text;
+}
+
+export function buildDrill(config: SessionConfig, table: BrailleTable): BuildResult {
+  if (config.source === "import") {
+    const text = normalizeText(config.importText);
+    if (!text) return { ok: false, error: "Collez un texte pour commencer." };
+    const dropped: string[] = [];
+    const seen = new Set<string>();
+    const items: DrillItem[] = [];
+    for (const ch of text) {
+      const entry = table.byChar.get(ch);
+      if (!entry) {
+        if (!seen.has(ch)) {
+          seen.add(ch);
+          dropped.push(ch);
+        }
+        continue;
+      }
+      items.push({ char: entry.char, mask: entry.mask });
+    }
+    if (items.length === 0) return { ok: false, error: "Aucun caractère de ce texte n'est dans la table." };
+    return { ok: true, items, dropped };
+  }
+
+  if (config.content === "chars") {
+    const pool = table.entries.filter((entry) => config.groups.includes(entry.group));
+    if (pool.length === 0) return { ok: false, error: "Choisissez au moins une famille de caractères." };
+    return { ok: true, items: sampleChars(pool, config.charCount), dropped: [] };
+  }
+
+  const text = pickCorpus(TEXT_TARGETS[config.textLength], table);
+  if (!text) return { ok: false, error: "Aucune phrase compatible avec cette table." };
+  const items: DrillItem[] = [];
+  for (const ch of text) {
+    const entry = table.byChar.get(ch);
+    if (entry) items.push({ char: entry.char, mask: entry.mask });
+  }
+  if (items.length === 0) return { ok: false, error: "La phrase générée est vide." };
+  return { ok: true, items, dropped: [] };
+}

@@ -1,0 +1,119 @@
+@import url("https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560;9..144,650&family=Outfit:wght@400;500;600&display=swap");
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Outfit", system-ui, sans-serif;
+  --font-serif: "Fraunces", Georgia, serif;
+
+  --color-canvas: #f3efe6;
+  --color-paper: #fffdf8;
+  --color-paper-2: #efeae0;
+  --color-ink: #1c1914;
+  --color-muted: #5c574e;
+  --color-line: #ddd4c4;
+  --color-brass: #8a5a10;
+  --color-brass-ink: #fffaf2;
+  --color-danger: #9d3b2e;
+  --color-ok: #246b40;
+  --color-dot: #1c1914;
+  --color-dot-off: #c9bfae;
+  --color-on-dot: #f7f4ee;
+  --color-well: #efe6d6;
+
+  --radius-sm: 0.5rem;
+  --radius-md: 0.875rem;
+  --radius-lg: 1.25rem;
+}
+
+html {
+  color-scheme: light;
+}
+
+html.dark {
+  color-scheme: dark;
+  --color-canvas: #10120e;
+  --color-paper: #1b1e18;
+  --color-paper-2: #262a22;
+  --color-ink: #f4f1ea;
+  --color-muted: #b1ab9f;
+  --color-line: #3a3f34;
+  --color-brass: #e2a23a;
+  --color-brass-ink: #1a1408;
+  --color-danger: #ffb0a4;
+  --color-ok: #9ed9aa;
+  --color-dot: #f3ecdf;
+  --color-dot-off: #34392f;
+  --color-on-dot: #1a1814;
+  --color-well: #0c0e0b;
+}
+
+@layer base {
+  html,
+  body {
+    min-height: 100%;
+  }
+
+  body {
+    margin: 0;
+    font-family: var(--font-sans);
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+  }
+
+  button {
+    touch-action: manipulation;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-brass);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: var(--color-brass);
+    color: var(--color-brass-ink);
+  }
+}
+
+.cell-well {
+  background: var(--color-well);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--color-ink) 8%, transparent);
+}
+
+@keyframes braille-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  30% {
+    transform: translateX(-3px);
+  }
+  70% {
+    transform: translateX(3px);
+  }
+}
+
+.shake {
+  animation: braille-shake 160ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shake {
+    animation: none;
+  }
+}
