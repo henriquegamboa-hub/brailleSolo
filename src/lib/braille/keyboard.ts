@@ -28,6 +28,41 @@ export const KEY_BINDINGS: readonly KeyBinding[] = [
 
 const BY_CODE = new Map<string, KeyBinding>(KEY_BINDINGS.map((b) => [b.code, b]));
 
+export const QWERTY_LEGEND: Record<string, string> = Object.fromEntries(
+  KEY_BINDINGS.map((key) => [key.code, key.label]),
+);
+
+export function shownKey(raw: string | undefined, fallback: string): string {
+  if (!raw || raw === "Dead" || [...raw].length !== 1) return fallback;
+  return raw >= "a" && raw <= "z" ? raw.toUpperCase() : raw;
+}
+
+export function chordKeyLine(legend: Record<string, string>): string {
+  const labels = KEY_BINDINGS.map((key) => legend[key.code] ?? key.label);
+  const name =
+    legend.KeyA === "Q" && legend.Semicolon === "M"
+      ? "AZERTY"
+      : legend.KeyA === "A" && legend.Semicolon === ";"
+        ? "QWERTY"
+        : "";
+  const row = `${labels.slice(0, 4).join(" ")} et ${labels.slice(4).join(" ")}`;
+  return `${name ? `${name} : ` : ""}${row} sont les points 7 3 2 1 4 5 6 8.`;
+}
+
+type LayoutMap = { get(code: string): string | undefined };
+type LayoutKeyboard = {
+  getLayoutMap(): Promise<LayoutMap>;
+  addEventListener?(type: "layoutchange", listener: () => void): void;
+  removeEventListener?(type: "layoutchange", listener: () => void): void;
+};
+
+export function layoutKeyboard(): LayoutKeyboard | null {
+  if (typeof navigator === "undefined") return null;
+  const keyboard = (navigator as Navigator & { keyboard?: Partial<LayoutKeyboard> }).keyboard;
+  if (!keyboard || typeof keyboard.getLayoutMap !== "function") return null;
+  return keyboard as LayoutKeyboard;
+}
+
 export function bindingForDot(dot: number): KeyBinding | undefined {
   return KEY_BINDINGS.find((b) => b.dot === dot);
 }

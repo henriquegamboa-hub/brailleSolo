@@ -1,3 +1,4 @@
+import { isEncodeMode, tempoMs } from "./encode";
 import type { HistoryEntry, SessionConfig, SessionState } from "./types";
 import { getTable } from "./tables";
 import { summarize } from "./session";
@@ -20,6 +21,10 @@ export const defaultConfig = (): SessionConfig => ({
   charCount: 10,
   textLength: "short",
   importText: "",
+  encode: "release",
+  encodeTouched: false,
+  tempo: 0,
+  readView: "dots",
 });
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -49,6 +54,10 @@ export function loadConfig(): SessionConfig {
       charCount,
       textLength: data.textLength === "medium" || data.textLength === "long" ? data.textLength : "short",
       importText: typeof data.importText === "string" ? data.importText.slice(0, 4000) : "",
+      encode: isEncodeMode(data.encode) ? data.encode : base.encode,
+      encodeTouched: data.encodeTouched === true,
+      tempo: tempoMs(data.tempo),
+      readView: data.readView === "codes" || data.readView === "both" ? data.readView : "dots",
     };
   } catch {
     return base;

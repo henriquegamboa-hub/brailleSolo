@@ -20,7 +20,7 @@ export function Mark({ className }: { className?: string }) {
                 cx={cell * 40 + (col === 0 ? 8 : 24)}
                 cy={8 + row * 16}
                 r={on ? 5.5 : 3.2}
-                className={on ? "fill-brass" : "fill-line"}
+                className={on ? "fill-accent" : "fill-dot"}
               />
             );
           }),

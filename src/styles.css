@@ -1,58 +1,74 @@
 @import "tailwindcss";
-@import "@fontsource/outfit/latin-400.css";
-@import "@fontsource/outfit/latin-500.css";
-@import "@fontsource/outfit/latin-600.css";
-@import "@fontsource/outfit/latin-ext-400.css";
-@import "@fontsource/outfit/latin-ext-500.css";
-@import "@fontsource/outfit/latin-ext-600.css";
-@import "@fontsource-variable/fraunces/opsz.css";
-
-@custom-variant dark (&:where(.dark, .dark *));
+@import "@fontsource/newsreader/latin-400.css";
+@import "@fontsource/newsreader/latin-600.css";
+@import "@fontsource/newsreader/latin-ext-400.css";
+@import "@fontsource/newsreader/latin-ext-600.css";
+@import "@fontsource/source-sans-3/latin-400.css";
+@import "@fontsource/source-sans-3/latin-500.css";
+@import "@fontsource/source-sans-3/latin-600.css";
+@import "@fontsource/source-sans-3/latin-ext-400.css";
+@import "@fontsource/source-sans-3/latin-ext-500.css";
+@import "@fontsource/source-sans-3/latin-ext-600.css";
 
 @theme {
-  --font-sans: "Outfit", system-ui, sans-serif;
-  --font-serif: "Fraunces Variable", Georgia, serif;
+  --font-sans: "Source Sans 3", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Newsreader", "Iowan Old Style", Georgia, serif;
 
-  --color-canvas: #f3efe6;
-  --color-paper: #fffdf8;
-  --color-paper-2: #efeae0;
-  --color-ink: #1c1914;
-  --color-muted: #5c574e;
-  --color-line: #ddd4c4;
-  --color-brass: #8a5a10;
-  --color-brass-ink: #fffaf2;
-  --color-danger: #9d3b2e;
-  --color-ok: #246b40;
-  --color-dot: #1c1914;
-  --color-dot-off: #c9bfae;
-  --color-on-dot: #f7f4ee;
-  --color-well: #efe6d6;
+  --color-bg: #121410;
+  --color-canvas: #121410;
+  --color-surface: #1c1f1a;
+  --color-paper: #1c1f1a;
+  --color-fg: #f3efe6;
+  --color-ink: #f3efe6;
+  --color-muted: #e4dfd4;
+  --color-border: #2e322c;
+  --color-line: #2e322c;
+  --color-accent: #e2a45a;
+  --color-brass: #e2a45a;
+  --color-accent-fg: #1a1208;
+  --color-brass-ink: #1a1208;
+  --color-well: #4a3828;
+  --color-dot: #4a4e46;
+  --color-paper-2: #2a2e26;
+  --color-danger: #ffb0a4;
+  --color-ok: #9ed9aa;
 
   --radius-sm: 0.5rem;
   --radius-md: 0.875rem;
   --radius-lg: 1.25rem;
 }
 
-html {
-  color-scheme: light;
+:root {
+  color-scheme: dark;
 }
 
-html.dark {
-  color-scheme: dark;
-  --color-canvas: #10120e;
-  --color-paper: #1b1e18;
-  --color-paper-2: #262a22;
-  --color-ink: #f4f1ea;
-  --color-muted: #b1ab9f;
-  --color-line: #3a3f34;
-  --color-brass: #e2a23a;
-  --color-brass-ink: #1a1408;
-  --color-danger: #ffb0a4;
-  --color-ok: #9ed9aa;
-  --color-dot: #f3ecdf;
-  --color-dot-off: #34392f;
-  --color-on-dot: #1a1814;
-  --color-well: #0c0e0b;
+:root[data-theme="light"] {
+  color-scheme: light;
+  --color-bg: #f3efe6;
+  --color-canvas: #f3efe6;
+  --color-surface: #fffdf8;
+  --color-paper: #fffdf8;
+  --color-fg: #1c1a16;
+  --color-ink: #1c1a16;
+  --color-muted: #908a82;
+  --color-border: #e0d9cc;
+  --color-line: #e0d9cc;
+  --color-accent: #8d4f14;
+  --color-brass: #8d4f14;
+  --color-accent-fg: #fffaf3;
+  --color-brass-ink: #fffaf3;
+  --color-dot: #c9c1b3;
+  --color-paper-2: #e0d9cc;
+  --color-danger: #9d3b2e;
+  --color-ok: #246b40;
+}
+
+.title {
+  color: #fff;
+}
+
+:root[data-theme="light"] .title {
+  color: var(--color-fg);
 }
 
 @layer base {
@@ -61,15 +77,11 @@ html.dark {
     min-height: 100%;
   }
 
-  .font-serif {
-    font-weight: 560;
-  }
-
   body {
     margin: 0;
+    background: var(--color-bg);
+    color: var(--color-fg);
     font-family: var(--font-sans);
-    background: var(--color-canvas);
-    color: var(--color-ink);
     font-synthesis: none;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
@@ -82,27 +94,25 @@ html.dark {
 
   button:disabled {
     cursor: not-allowed;
-    opacity: 0.45;
+    opacity: 0.4;
   }
 
   button {
     touch-action: manipulation;
   }
 
-  :focus-visible {
-    outline: 2px solid var(--color-brass);
+  button:focus-visible,
+  select:focus-visible,
+  summary:focus-visible,
+  [role="textbox"]:focus-visible {
+    outline: 2px solid var(--color-accent);
     outline-offset: 2px;
   }
 
   ::selection {
-    background: var(--color-brass);
-    color: var(--color-brass-ink);
+    background: var(--color-accent);
+    color: var(--color-accent-fg);
   }
-}
-
-.cell-well {
-  background: var(--color-well);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--color-ink) 8%, transparent);
 }
 
 @keyframes braille-shake {
@@ -122,8 +132,141 @@ html.dark {
   animation: braille-shake 160ms ease;
 }
 
+.frame-edge {
+  background: #fff;
+}
+
+:root[data-theme="light"] .frame-edge {
+  background: #000;
+}
+
+/* Un champ qui grandit ne doit pas faire défiler la page. */
+.session-hold,
+.session-hold * {
+  overflow-anchor: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .shake {
     animation: none;
   }
+}
+
+.help-dialog {
+  width: min(36rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  overflow: auto;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 0.875rem;
+  background: var(--color-surface);
+  color: var(--color-fg);
+}
+
+.help-dialog::backdrop {
+  background: color-mix(in srgb, #000 55%, transparent);
+}
+
+/* Même cellule que la ligne braille de vis-à-vis : 2×4 points. */
+.chord-cell {
+  display: inline-flex;
+  flex: 0 0 44px;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  width: 44px;
+  padding: 6px 4px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-bg);
+}
+
+.chord-cell.lg {
+  flex-basis: 72px;
+  gap: 4px;
+  width: 72px;
+  padding: 10px 8px;
+  border-radius: 16px;
+}
+
+.chord-cell-grid {
+  display: grid;
+  width: 30px;
+  height: 48px;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: repeat(4, 1fr);
+  gap: 2px;
+  place-items: center;
+}
+
+.chord-cell.lg .chord-cell-grid {
+  width: 48px;
+  height: 76px;
+  gap: 3px;
+}
+
+.chord-pip {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-dot);
+  box-shadow: inset 0 1px 1px #000a;
+}
+
+.chord-cell.lg .chord-pip {
+  width: 12px;
+  height: 12px;
+}
+
+.chord-pip.on {
+  width: 8px;
+  height: 8px;
+  background: var(--color-accent);
+  box-shadow: inset 0 1px 0 #fff8, 0 1px 1px #0008;
+}
+
+.chord-cell.lg .chord-pip.on {
+  width: 14px;
+  height: 14px;
+}
+
+.chord-cell-label {
+  height: 18px;
+  max-width: 42px;
+  overflow: hidden;
+  font-family: ui-monospace, monospace;
+  font-size: 14px;
+  line-height: 18px;
+  color: var(--color-muted);
+}
+
+.chord-cell.lg .chord-cell-label {
+  height: 22px;
+  max-width: 68px;
+  font-size: 18px;
+  line-height: 22px;
+}
+
+/* Contour d'accent, intérieur orangé sombre, texte blanc. Hors couche : gagne sur les utilitaires. */
+button.btn {
+  border: 1px solid var(--color-accent);
+  background: var(--color-well);
+  color: #fff;
+}
+
+button.btn[aria-pressed="false"] {
+  border-color: var(--color-border);
+  background: var(--color-bg);
+  color: var(--color-fg);
+}
+
+/* Gagne sur button:disabled { opacity: 0.4 } : un interrupteur enclenché reste plein. */
+button.chord-key[data-down="1"],
+button.chord-key[data-down="1"]:disabled {
+  border-color: var(--color-accent);
+  background: var(--color-well);
+  color: #fff;
+  cursor: default;
+  opacity: 1;
 }
