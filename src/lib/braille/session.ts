@@ -1,4 +1,6 @@
+import { maskFromDots } from "./dots";
 import { displayChar } from "./format";
+import { getTable } from "./tables";
 import type { DrillItem, Given, Notice, SessionConfig, SessionState } from "./types";
 
 export function freshSession(config: SessionConfig, items: DrillItem[]): SessionState {
@@ -24,17 +26,6 @@ function atEnd(state: SessionState): boolean {
   return state.endedAt !== null || state.index >= state.items.length;
 }
 
-export function applyToggle(state: SessionState, dot: number): SessionState {
-  if (atEnd(state) || state.config.mode !== "write") return state;
-  if (dot < 1 || dot > 8) return state;
-  return {
-    ...state,
-    draftMask: state.draftMask ^ (1 << (dot - 1)),
-    holding: false,
-    notice: null,
-  };
-}
-
 export function applyDraft(state: SessionState, text: string): SessionState {
   if (atEnd(state) || state.config.mode !== "read") return state;
   return { ...state, draftText: text, holding: false, notice: null };
@@ -52,6 +43,45 @@ function noticeFor(state: SessionState, item: DrillItem, blocking: boolean, reve
     revealChar: item.char,
     blocking,
   };
+}
+
+export function applyPreview(state: SessionState, dots: number[]): SessionState {
+  if (atEnd(state) || state.config.mode !== "write") return state;
+  const draftMask = maskFromDots(dots);
+  if (dots.length === 0) {
+    return draftMask === state.draftMask ? state : { ...state, draftMask };
+  }
+  if (draftMask === state.draftMask && state.notice === null) return state;
+  return { ...state, draftMask, holding: false, notice: null };
+}
+
+export function applyUnknown(state: SessionState): SessionState {
+  if (atEnd(state) || state.config.mode !== "write") return state;
+  const item = state.items[state.index];
+  if (!item) return state;
+  return {
+    ...state,
+    draftMask: 0,
+    holding: false,
+    notice: {
+      nonce: (state.notice?.nonce ?? 0) + 1,
+      tone: "bad",
+      message: "Accord inconnu.",
+      reveal: false,
+      revealMask: item.mask,
+      revealChar: item.char,
+      blocking: false,
+    },
+  };
+}
+
+/** Valide l'accord. Un accord non vide absent de la table est refusé. */
+export function applyChord(state: SessionState, dots: number[]): SessionState {
+  if (atEnd(state) || state.config.mode !== "write") return state;
+  if (dots.length === 0) return applyCommit({ ...state, draftMask: 0 });
+  const mask = maskFromDots(dots);
+  if (!getTable(state.config.tableId).byMask.has(mask)) return applyUnknown(state);
+  return applyCommit({ ...state, draftMask: mask });
 }
 
 export function applyCommit(state: SessionState): SessionState {

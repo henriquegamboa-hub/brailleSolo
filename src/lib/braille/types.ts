@@ -9,10 +9,15 @@ export type CharGroup =
   | "space";
 
 export type PracticeMode = "write" | "read" | "train";
+
+/** Façon de former un accord. Pas de mode simulateur : BrailleSolo n'a pas de plage. */
+export type EncodeMode = "release" | "press" | "toggle-release" | "toggle-button";
 export type ContentKind = "chars" | "text";
 export type SourceKind = "random" | "import";
 export type ErrorBehavior = "block" | "correct";
 export type TextLength = "short" | "medium" | "long";
+/** Lecture : points, numéros, ou les deux. */
+export type ReadView = "dots" | "codes" | "both";
 
 export type BrailleEntry = {
   char: string;
@@ -45,6 +50,11 @@ export type SessionConfig = {
   charCount: 10 | 20 | 40;
   textLength: TextLength;
   importText: string;
+  encode: EncodeMode;
+  /** Vrai dès que l'utilisateur choisit un mode. Sinon, l'écran décide. */
+  encodeTouched: boolean;
+  tempo: number;
+  readView: ReadView;
 };
 
 export type DrillItem = {

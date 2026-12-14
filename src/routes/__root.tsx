@@ -18,7 +18,7 @@ export const Route = createRootRoute({
         name: "description",
         content: "Entraînement à la lecture et à l'écriture du braille.",
       },
-      { name: "theme-color", content: "#10120e" },
+      { name: "theme-color", content: "#121410" },
     ],
     links: [
       { rel: "icon", type: "image/svg+xml", href: publicAsset("favicon.svg") },
@@ -26,7 +26,7 @@ export const Route = createRootRoute({
     ],
   }),
   component: () => (
-    <html lang="fr" className="dark" suppressHydrationWarning>
+    <html lang="fr" data-theme="dark" suppressHydrationWarning>
       <head>
         <HeadContent />
       </head>
@@ -34,7 +34,7 @@ export const Route = createRootRoute({
         <script
           dangerouslySetInnerHTML={{
             __html:
-              '(function(){try{if(localStorage.getItem("braillesolo.theme")==="light")document.documentElement.classList.remove("dark");}catch(e){}})();',
+              '(function(){try{var t=localStorage.getItem("braillesolo.theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(e){}})();',
           }}
         />
         <Outlet />
