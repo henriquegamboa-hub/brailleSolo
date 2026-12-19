@@ -3,21 +3,13 @@ import { pointList, pointsLabel } from "@/lib/braille/dots";
 import type { BrailleTable } from "@/lib/braille/types";
 import { DotGrid } from "./DotGrid";
 
-export function TableScreen({ table, onBack }: { table: BrailleTable; onBack: () => void }) {
+export function TableScreen({ table }: { table: BrailleTable }) {
   const byChar = new Map(table.entries.map((entry) => [entry.char, entry]));
   const sections = chartFor(table.entries);
 
   return (
     <div>
-      <button
-        type="button"
-        title="Revenir aux options de la session."
-        onClick={onBack}
-        className="btn min-h-9 rounded-md px-2.5 text-lg"
-      >
-        Retour aux options
-      </button>
-      <h1 className="title mt-3 font-serif text-7xl leading-none">{table.name}</h1>
+      <h1 className="title font-serif text-7xl leading-none">{table.name}</h1>
       <p className="mt-3 max-w-prose text-lg leading-relaxed text-muted">{table.description}</p>
       <p className="mt-2 max-w-prose text-lg leading-relaxed text-muted">
         Les majuscules de A à Z reprennent la minuscule avec le point 7. La grille ne les répète

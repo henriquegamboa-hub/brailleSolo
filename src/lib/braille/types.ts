@@ -1,14 +1,10 @@
 /** Familles utilisées pour filtrer les drills de caractères. */
-export type CharGroup =
-  | "lower"
-  | "upper"
-  | "accent"
-  | "digit"
-  | "punct"
-  | "symbol"
-  | "space";
+export type CharGroup = "lower" | "upper" | "accent" | "digit" | "punct" | "symbol" | "space";
 
 export type PracticeMode = "write" | "read" | "train";
+
+/** Libre : familles et source. Niveaux : parcours fermé, dans l'ordre. */
+export type Track = "free" | "levels";
 
 /** Façon de former un accord. Pas de mode simulateur : BrailleSolo n'a pas de plage. */
 export type EncodeMode = "release" | "press" | "toggle-release" | "toggle-button";
@@ -18,6 +14,8 @@ export type ErrorBehavior = "block" | "correct";
 export type TextLength = "short" | "medium" | "long";
 /** Lecture : points, numéros, ou les deux. */
 export type ReadView = "dots" | "codes" | "both";
+/** Lecture par caractère : valider dès la frappe, ou avec Entrée. */
+export type ReadCommit = "auto" | "enter";
 
 export type BrailleEntry = {
   char: string;
@@ -41,6 +39,10 @@ export type BrailleTable = {
 
 export type SessionConfig = {
   mode: PracticeMode;
+  /** Libre garde les options. Niveaux suit le parcours. */
+  track: Track;
+  /** Identifiant du niveau choisi. Ignoré hors parcours. */
+  levelId: string;
   content: ContentKind;
   source: SourceKind;
   tableId: string;
@@ -55,6 +57,8 @@ export type SessionConfig = {
   encodeTouched: boolean;
   tempo: number;
   readView: ReadView;
+  /** Lecture par caractère. Le texte attend toujours Entrée. */
+  readCommit: ReadCommit;
 };
 
 export type DrillItem = {
@@ -96,6 +100,15 @@ export type SessionState = {
   answers: (Given | null)[];
   wrongAttempts: number;
   corrections: number;
+  /** Temps d'ajustement déjà clos, en millisecondes. */
+  adjustMs: number;
+  /** Début de l'intervalle en cours. Null hors ajustement. */
+  adjustingSince: number | null;
+  /**
+   * En correction : index à rejoindre pour clore l'intervalle.
+   * Null hors correction en cours.
+   */
+  correctUntil: number | null;
   misses: Miss[];
   notice: Notice | null;
   startedAt: number;
@@ -119,4 +132,16 @@ export type HistoryEntry = {
   wrongAttempts: number;
   corrections: number;
   remainingErrors: number;
+  /** Temps passé à réessayer ou à rectifier, en millisecondes. */
+  adjustMs: number;
+  /** Niveau du parcours, ou null en mode libre. */
+  levelId: string | null;
+};
+
+/** Meilleure réussite gardée pour ouvrir le niveau suivant. */
+export type LevelPass = {
+  levelId: string;
+  mode: "write" | "read";
+  accuracy: number;
+  at: string;
 };

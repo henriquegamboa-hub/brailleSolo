@@ -1,9 +1,9 @@
+import { applyLevel, levelById } from "./levels";
 import type { BrailleTable, DrillItem, SessionConfig } from "./types";
 import { SENTENCES } from "./corpus";
 
 export type BuildResult =
-  | { ok: true; items: DrillItem[]; dropped: string[] }
-  | { ok: false; error: string };
+  { ok: true; items: DrillItem[]; dropped: string[] } | { ok: false; error: string };
 
 const TEXT_TARGETS: Record<SessionConfig["textLength"], number> = {
   short: 48,
@@ -22,7 +22,10 @@ export function normalizeText(raw: string): string {
     .trim();
 }
 
-export function previewImport(text: string, table: BrailleTable): { count: number; dropped: string[] } {
+export function previewImport(
+  text: string,
+  table: BrailleTable,
+): { count: number; dropped: string[] } {
   const dropped: string[] = [];
   const seen = new Set<string>();
   let count = 0;
@@ -37,6 +40,14 @@ export function previewImport(text: string, table: BrailleTable): { count: numbe
 }
 
 export function startIssue(config: SessionConfig, table: BrailleTable): string | null {
+  if (config.track === "levels" && config.mode !== "train") {
+    const level = levelById(config.levelId);
+    if (!level) return "Choisissez un niveau.";
+    if (level.content === "chars" && level.chars.every((char) => !table.byChar.has(char))) {
+      return "Ce niveau n'a aucun signe dans la table.";
+    }
+    return null;
+  }
   if (config.source === "import") {
     if (!normalizeText(config.importText)) return "Collez un texte pour commencer.";
     if (previewImport(config.importText, table).count === 0) {
@@ -44,7 +55,10 @@ export function startIssue(config: SessionConfig, table: BrailleTable): string |
     }
     return null;
   }
-  if (config.content === "chars" && !table.entries.some((entry) => config.groups.includes(entry.group))) {
+  if (
+    config.content === "chars" &&
+    !table.entries.some((entry) => config.groups.includes(entry.group))
+  ) {
     return "Choisissez au moins une famille de caractères.";
   }
   return null;
@@ -96,7 +110,34 @@ function pickCorpus(target: number, table: BrailleTable): string {
   return text;
 }
 
+function itemsFromChars(chars: readonly string[], count: number, table: BrailleTable): BuildResult {
+  const pool = chars.flatMap((char) => {
+    const entry = table.byChar.get(char);
+    return entry ? [entry] : [];
+  });
+  if (pool.length === 0) return { ok: false, error: "Ce niveau n'a aucun signe dans la table." };
+  return { ok: true, items: sampleChars(pool, count), dropped: [] };
+}
+
+function itemsFromText(length: SessionConfig["textLength"], table: BrailleTable): BuildResult {
+  const text = pickCorpus(TEXT_TARGETS[length], table);
+  if (!text) return { ok: false, error: "Aucune phrase compatible avec cette table." };
+  const items: DrillItem[] = [];
+  for (const ch of text) {
+    const entry = table.byChar.get(ch);
+    if (entry) items.push({ char: entry.char, mask: entry.mask });
+  }
+  if (items.length === 0) return { ok: false, error: "La phrase générée est vide." };
+  return { ok: true, items, dropped: [] };
+}
+
 export function buildDrill(config: SessionConfig, table: BrailleTable): BuildResult {
+  if (config.track === "levels" && config.mode !== "train") {
+    const level = levelById(applyLevel(config).levelId);
+    if (!level) return { ok: false, error: "Choisissez un niveau." };
+    if (level.content === "chars") return itemsFromChars(level.chars, level.count, table);
+    return itemsFromText(level.textLength, table);
+  }
   if (config.source === "import") {
     const text = normalizeText(config.importText);
     if (!text) return { ok: false, error: "Collez un texte pour commencer." };
@@ -114,23 +155,17 @@ export function buildDrill(config: SessionConfig, table: BrailleTable): BuildRes
       }
       items.push({ char: entry.char, mask: entry.mask });
     }
-    if (items.length === 0) return { ok: false, error: "Aucun caractère de ce texte n'est dans la table." };
+    if (items.length === 0)
+      return { ok: false, error: "Aucun caractère de ce texte n'est dans la table." };
     return { ok: true, items, dropped };
   }
 
   if (config.content === "chars") {
     const pool = table.entries.filter((entry) => config.groups.includes(entry.group));
-    if (pool.length === 0) return { ok: false, error: "Choisissez au moins une famille de caractères." };
+    if (pool.length === 0)
+      return { ok: false, error: "Choisissez au moins une famille de caractères." };
     return { ok: true, items: sampleChars(pool, config.charCount), dropped: [] };
   }
 
-  const text = pickCorpus(TEXT_TARGETS[config.textLength], table);
-  if (!text) return { ok: false, error: "Aucune phrase compatible avec cette table." };
-  const items: DrillItem[] = [];
-  for (const ch of text) {
-    const entry = table.byChar.get(ch);
-    if (entry) items.push({ char: entry.char, mask: entry.mask });
-  }
-  if (items.length === 0) return { ok: false, error: "La phrase générée est vide." };
-  return { ok: true, items, dropped: [] };
+  return itemsFromText(config.textLength, table);
 }

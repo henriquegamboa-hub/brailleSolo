@@ -111,12 +111,10 @@ export function TrainScreen({
   tableId,
   encode,
   tempo,
-  onBack,
 }: {
   tableId: string;
   encode: EncodeMode;
   tempo: number;
-  onBack: () => void;
 }) {
   const table = getTable(tableId);
   const [standard, setStandard] = useState("");
@@ -142,17 +140,7 @@ export function TrainScreen({
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-baseline justify-between gap-3">
-        <h1 className="title font-serif text-7xl leading-none">Entraînement</h1>
-        <button
-          type="button"
-          title="Revenir aux options."
-          onClick={onBack}
-          className="btn min-h-9 rounded-md px-2.5 text-lg"
-        >
-          Retour
-        </button>
-      </div>
+      <h1 className="title font-serif text-7xl leading-none">Entraînement</h1>
 
       <TrainRow
         title="Braille caractère"
@@ -160,36 +148,37 @@ export function TrainScreen({
         pairs={[
           {
             input: (
-          <ChordControls
-            id="braille-sign"
-            scope="focus"
-            mode={encode}
-            tempo={tempo}
-            table={table}
-            large
-            revealPending
-            showCode
-            ariaLabel="Braille caractère"
-            onCommit={(dots) => {
-              const mask = maskFromDots(dots);
-              const entry = table.byMask.get(mask);
-              setSign(entry ? { char: entry.char, mask } : null);
-              setUnknownSign(!entry && dots.length > 0);
-            }}
-            onUnknown={() => {
-              setSign(null);
-              setUnknownSign(true);
-            }}
-            onPreview={previewSign}
-            onBackspace={() => {
-              setSign(null);
-              setUnknownSign(false);
-            }}
-            onClearDraft={() => {
-              setSign(null);
-              setUnknownSign(false);
-            }}
-          />
+              <ChordControls
+                id="braille-sign"
+                scope="focus"
+                mode={encode}
+                tempo={tempo}
+                table={table}
+                large
+                revealPending
+                showCode
+                ariaLabel="Braille caractère"
+                autoFocus
+                onCommit={(dots) => {
+                  const mask = maskFromDots(dots);
+                  const entry = table.byMask.get(mask);
+                  setSign(entry ? { char: entry.char, mask } : null);
+                  setUnknownSign(!entry && dots.length > 0);
+                }}
+                onUnknown={() => {
+                  setSign(null);
+                  setUnknownSign(true);
+                }}
+                onPreview={previewSign}
+                onBackspace={() => {
+                  setSign(null);
+                  setUnknownSign(false);
+                }}
+                onClearDraft={() => {
+                  setSign(null);
+                  setUnknownSign(false);
+                }}
+              />
             ),
             output: <SignResult sign={sign} unknown={unknownSign} />,
           },
@@ -227,32 +216,32 @@ export function TrainScreen({
         pairs={[
           {
             input: (
-          <div>
-            <p
-              className="mb-3 flex min-h-12 items-center rounded-md border border-line bg-canvas px-3 font-serif text-xl whitespace-pre-wrap"
-              aria-live="polite"
-            >
-              {brailleText === "" ? (
-                <span className="font-sans text-muted">Les accords s'ajoutent ici.</span>
-              ) : (
-                brailleText
-              )}
-            </p>
-            <ChordControls
-              id="braille-text"
-              scope="focus"
-              mode={encode}
-              tempo={tempo}
-              table={table}
-              ariaLabel="Braille texte"
-              onCommit={appendBraille}
-              onUnknown={() => undefined}
-              onSpace={() => setBrailleText((current) => (current + " ").slice(0, TEXT_LIMIT))}
-              onBackspace={() =>
-                setBrailleText((current) => cellsOf(current).slice(0, -1).join(""))
-              }
-            />
-          </div>
+              <div>
+                <p
+                  className="mb-3 flex min-h-12 items-center rounded-md border border-line bg-canvas px-3 font-serif text-xl whitespace-pre-wrap"
+                  aria-live="polite"
+                >
+                  {brailleText === "" ? (
+                    <span className="font-sans text-muted">Les accords s'ajoutent ici.</span>
+                  ) : (
+                    brailleText
+                  )}
+                </p>
+                <ChordControls
+                  id="braille-text"
+                  scope="focus"
+                  mode={encode}
+                  tempo={tempo}
+                  table={table}
+                  ariaLabel="Braille texte"
+                  onCommit={appendBraille}
+                  onUnknown={() => undefined}
+                  onSpace={() => setBrailleText((current) => (current + " ").slice(0, TEXT_LIMIT))}
+                  onBackspace={() =>
+                    setBrailleText((current) => cellsOf(current).slice(0, -1).join(""))
+                  }
+                />
+              </div>
             ),
             output: <CellResult text={brailleText} table={table} empty="Aucune cellule." />,
           },
@@ -265,24 +254,24 @@ export function TrainScreen({
         pairs={[
           {
             input: (
-          <>
-            <label htmlFor="standard" className="sr-only">
-              Clavier standard
-            </label>
-            <input
-              id="standard"
-              title="Texte dont les cellules s'affichent à droite."
-              value={standard}
-              maxLength={TEXT_LIMIT}
-              autoComplete="off"
-              autoCorrect="off"
-              autoCapitalize="off"
-              spellCheck={false}
-              placeholder="Un texte"
-              onChange={(event) => setStandard(event.target.value)}
-              className="min-h-12 w-full rounded-md border border-line bg-canvas px-3 text-xl text-ink placeholder:text-muted"
-            />
-          </>
+              <>
+                <label htmlFor="standard" className="sr-only">
+                  Clavier standard
+                </label>
+                <input
+                  id="standard"
+                  title="Texte dont les cellules s'affichent à droite."
+                  value={standard}
+                  maxLength={TEXT_LIMIT}
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="off"
+                  spellCheck={false}
+                  placeholder="Un texte"
+                  onChange={(event) => setStandard(event.target.value)}
+                  className="min-h-12 w-full rounded-md border border-line bg-canvas px-3 text-xl text-ink placeholder:text-muted"
+                />
+              </>
             ),
             output: <CellResult text={standard} table={table} empty="Aucune cellule." />,
           },

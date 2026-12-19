@@ -1,8 +1,9 @@
 import { previewImport, startIssue } from "@/lib/braille/build";
 import { ENCODE_MODES, PRESS_TEMPOS, isEncodeMode } from "@/lib/braille/encode";
-import { formatCpm, formatDuration, formatInt, formatPercent } from "@/lib/braille/format";
+import { formatInt } from "@/lib/braille/format";
+import { LEVELS, isLevelOpen, isLevelPassed, levelById } from "@/lib/braille/levels";
 import { getTable, TABLES } from "@/lib/braille/tables";
-import type { CharGroup, HistoryEntry, SessionConfig } from "@/lib/braille/types";
+import type { CharGroup, LevelPass, SessionConfig } from "@/lib/braille/types";
 import { cx } from "./cx";
 
 const GROUPS: { id: CharGroup; label: string; title: string }[] = [
@@ -64,24 +65,43 @@ function Choice<T extends string | number>({
   );
 }
 
+const READ_COMMIT = [
+  {
+    value: "auto" as const,
+    label: "Automatique",
+    hint: "Dès le caractère.",
+    title: "Valider dès qu'un caractère est saisi.",
+  },
+  {
+    value: "enter" as const,
+    label: "Entrée",
+    hint: "Touche Entrée.",
+    title: "Valider le caractère avec la touche Entrée.",
+  },
+];
+
 export function SetupScreen({
   config,
-  history,
+  passes,
   onChange,
   onStart,
   onTable,
-  onClearHistory,
+  onManage,
 }: {
   config: SessionConfig;
-  history: HistoryEntry[];
+  passes: LevelPass[];
   onChange: (patch: Partial<SessionConfig>) => void;
   onStart: () => void;
   onTable: () => void;
-  onClearHistory: () => void;
+  onManage: () => void;
 }) {
   const table = getTable(config.tableId);
   const issue = startIssue(config, table);
   const imported = config.source === "import" ? previewImport(config.importText, table) : null;
+  const level = levelById(config.levelId);
+  const onLevels = config.mode !== "train" && config.track === "levels";
+  const locked = onLevels && !isLevelOpen(config.levelId, config.mode, passes);
+  const blocked = config.mode !== "train" && (issue !== null || locked);
 
   return (
     <div className="flex flex-col gap-8">
@@ -116,6 +136,94 @@ export function SetupScreen({
           ]}
           columns="grid-cols-1 sm:grid-cols-3"
         />
+
+        <div>
+          <button
+            type="button"
+            title={
+              config.mode === "train"
+                ? "Ouvrir l'entraînement libre, sans score."
+                : "Commencer la session avec ces options."
+            }
+            onClick={onStart}
+            disabled={blocked}
+            className="btn min-h-12 w-full rounded-md text-xl font-semibold"
+          >
+            {config.mode === "train" ? "Ouvrir" : "Commencer"}
+          </button>
+          {config.mode !== "train" && issue ? (
+            <p className="mt-2 text-lg text-muted">{issue}</p>
+          ) : null}
+          {config.mode !== "train" && !issue && locked ? (
+            <p className="mt-2 text-lg text-muted">
+              Ce niveau est encore fermé. Le précédent demande 90 %.
+            </p>
+          ) : null}
+        </div>
+
+        {config.mode !== "train" ? (
+          <Choice
+            legend="Progression"
+            value={config.track}
+            onChange={(track) => onChange({ track })}
+            options={[
+              {
+                value: "free",
+                label: "Libre",
+                hint: "Familles, longueur, texte collé.",
+                title: "Choisir le contenu soi-même.",
+              },
+              {
+                value: "levels",
+                label: "Niveaux",
+                hint: "Du a–j jusqu'aux phrases.",
+                title: "Suivre le parcours, un niveau après l'autre.",
+              },
+            ]}
+          />
+        ) : null}
+
+        {onLevels ? (
+          <div>
+            <label htmlFor="level" className="mb-2 block text-lg font-medium">
+              Niveau
+            </label>
+            <select
+              id="level"
+              title="Choisir un niveau ouvert. Un niveau fermé attend 90 % au précédent."
+              value={config.levelId}
+              onChange={(event) => {
+                const item = levelById(event.target.value);
+                if (!item || !isLevelOpen(item.id, config.mode, passes)) return;
+                onChange({
+                  levelId: item.id,
+                  content: item.content,
+                  textLength: item.textLength,
+                });
+              }}
+              className="min-h-11 w-full rounded-md border border-line bg-canvas px-3 text-xl text-ink"
+            >
+              {LEVELS.map((item) => {
+                const open = isLevelOpen(item.id, config.mode, passes);
+                const passed = isLevelPassed(item.id, config.mode, passes);
+                const state = passed ? "Réussi" : open ? "Ouvert" : "Fermé";
+                return (
+                  <option
+                    key={item.id}
+                    value={item.id}
+                    disabled={!open}
+                    title={
+                      open ? item.hint : "Réussir le niveau précédent à 90 % pour ouvrir celui-ci."
+                    }
+                  >
+                    {item.title} — {state}
+                  </option>
+                );
+              })}
+            </select>
+            {level ? <p className="mt-2 text-lg leading-relaxed text-muted">{level.hint}</p> : null}
+          </div>
+        ) : null}
 
         {config.mode === "read" ? (
           <Choice
@@ -181,7 +289,16 @@ export function SetupScreen({
           </>
         )}
 
-        {config.mode !== "train" ? (
+        {config.mode === "read" && onLevels && level?.content === "chars" ? (
+          <Choice
+            legend="Validation"
+            value={config.readCommit}
+            onChange={(readCommit) => onChange({ readCommit })}
+            options={READ_COMMIT}
+          />
+        ) : null}
+
+        {config.mode !== "train" && !onLevels ? (
           <>
             <Choice
               legend="Contenu"
@@ -202,6 +319,15 @@ export function SetupScreen({
                 },
               ]}
             />
+
+            {config.mode === "read" && config.content === "chars" ? (
+              <Choice
+                legend="Validation"
+                value={config.readCommit}
+                onChange={(readCommit) => onChange({ readCommit })}
+                options={READ_COMMIT}
+              />
+            ) : null}
 
             <Choice
               legend="Source"
@@ -397,80 +523,28 @@ export function SetupScreen({
         ) : null}
 
         <p className="text-lg leading-relaxed text-muted">
-          {config.mode === "train"
-            ? "Trois rangées. Braille caractère va dans les deux sens : accord vers caractère, et caractère vers cellule. Les autres rangées ont la saisie à gauche et l'affichage à droite."
-            : config.mode === "write"
-              ? "Le mode d'accord se choisit ci-dessus. Relâchement, appui et interrupteurs au relâchement valident la cellule. Interrupteurs au bouton passe par Encoder. En texte, ce qui est déjà saisi reste affiché."
-              : "Points, codes, ou les deux. Tapez le caractère, puis Entrée. En texte, ce qui est déjà saisi reste affiché."}
+          {onLevels
+            ? "Le parcours va des lettres a–j jusqu'aux phrases. 90 % dans ce mode ouvre le niveau suivant. Relâchement, appui et interrupteurs au relâchement valident la cellule. Interrupteurs au bouton passe par Encoder."
+            : config.mode === "train"
+              ? "Trois rangées. Braille caractère va dans les deux sens : accord vers caractère, et caractère vers cellule. Les autres rangées ont la saisie à gauche et l'affichage à droite."
+              : config.mode === "write"
+                ? "Le mode d'accord se choisit ci-dessus. Relâchement, appui et interrupteurs au relâchement valident la cellule. Interrupteurs au bouton passe par Encoder. Entrée valide, Espace saisit l'espace, Retour arrière efface. En texte, ce qui est déjà saisi reste affiché."
+                : config.content === "chars" && config.readCommit === "auto"
+                  ? "Points, codes, ou les deux. Le caractère est validé dès qu'il est saisi. Espace saisit l'espace. Retour arrière efface."
+                  : "Points, codes, ou les deux. Tapez le caractère, puis Entrée. Espace saisit l'espace. Retour arrière efface. En texte, la saisie déjà faite reste affichée."}
         </p>
-
-        <div>
-          <button
-            type="button"
-            title={
-              config.mode === "train"
-                ? "Ouvrir l'entraînement libre, sans score."
-                : "Commencer la session avec ces options."
-            }
-            onClick={onStart}
-            disabled={config.mode !== "train" && issue !== null}
-            className="btn min-h-12 w-full rounded-md text-xl font-semibold"
-          >
-            {config.mode === "train" ? "Ouvrir" : "Commencer"}
-          </button>
-          {config.mode !== "train" && issue ? (
-            <p className="mt-2 text-lg text-muted">{issue}</p>
-          ) : null}
-        </div>
       </div>
 
       <section>
-        <div className="mb-3 flex items-baseline justify-between gap-3">
-          <h2 className="title font-serif text-5xl">Sessions</h2>
-          {history.length > 0 ? (
-            <button
-              type="button"
-              title="Supprimer les sessions gardées sur cet appareil."
-              onClick={onClearHistory}
-              className="btn min-h-9 rounded-md px-2.5 text-lg"
-            >
-              Effacer
-            </button>
-          ) : null}
-        </div>
-        {history.length === 0 ? (
-          <p className="text-lg text-muted">Aucune session enregistrée sur cet appareil.</p>
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {history.map((entry) => (
-              <li key={entry.id} className="rounded-md border border-line bg-paper px-3 py-3">
-                <p className="text-lg font-medium">
-                  {entry.mode === "write"
-                    ? "Écriture"
-                    : entry.mode === "read"
-                      ? "Lecture"
-                      : "Entraînement"}
-                  {" · "}
-                  {entry.content === "chars" ? "caractères" : "texte"}
-                  {" · "}
-                  {formatPercent(entry.accuracy)}
-                </p>
-                <p className="mt-1 text-lg text-muted">
-                  {formatDuration(entry.elapsedMs)} · {formatCpm(entry.cpm)} car./min ·{" "}
-                  {formatInt(entry.characters)} signes
-                </p>
-                <p className="mt-1 text-base text-muted">
-                  {new Date(entry.at).toLocaleString("fr-FR", {
-                    dateStyle: "medium",
-                    timeStyle: "short",
-                  })}
-                  {" · "}
-                  {entry.behavior === "block" ? "Bloquant" : "Correction"}
-                </p>
-              </li>
-            ))}
-          </ul>
-        )}
+        <h2 className="title mb-3 font-serif text-5xl">Sessions</h2>
+        <button
+          type="button"
+          title="Voir les totaux, et effacer les scores, tout ou par mode."
+          onClick={onManage}
+          className="btn min-h-12 w-full rounded-md text-xl font-semibold"
+        >
+          Gérer les sessions
+        </button>
       </section>
     </div>
   );
