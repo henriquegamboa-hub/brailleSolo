@@ -1,4 +1,4 @@
-import { forwardRef, useImperativeHandle, useRef, useState } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { maskFromDots, pointsCode } from "@/lib/braille/dots";
 import { ENCODE_MODES, IDLE_HINT, PRESS_TEMPOS } from "@/lib/braille/encode";
 import { KEY_BINDINGS, chordKeyLine } from "@/lib/braille/keyboard";
@@ -26,6 +26,8 @@ type Props = {
   /** Sous la cellule : le code des points de l'accord en cours. */
   showCode?: boolean;
   ariaLabel?: string;
+  /** À l'apparition, ce bloc prend le focus clavier. */
+  autoFocus?: boolean;
   onCommit: (dots: number[]) => void;
   onUnknown: () => void;
   onPreview?: (dots: number[]) => void;
@@ -50,6 +52,7 @@ export const ChordControls = forwardRef<ChordHandle, Props>(function ChordContro
     revealPending = false,
     showCode = false,
     ariaLabel,
+    autoFocus = false,
     onCommit,
     onUnknown,
     onPreview,
@@ -78,6 +81,10 @@ export const ChordControls = forwardRef<ChordHandle, Props>(function ChordContro
     onEnter,
   });
   useImperativeHandle(ref, () => chord.api.current);
+  useEffect(() => {
+    if (!autoFocus) return;
+    rootRef.current?.focus({ preventScroll: true, focusVisible: true } as FocusOptions);
+  }, [autoFocus]);
 
   const previewMask = maskFromDots(chord.previewDots);
   const pending = chord.previewDots.length > 0 ? table.byMask.get(previewMask) : undefined;
@@ -197,9 +204,8 @@ export const ChordControls = forwardRef<ChordHandle, Props>(function ChordContro
         </button>
       ) : null}
       <p className="text-base leading-snug text-muted">
-        Les points à l'écran ne se touchent qu'en mode interrupteurs au bouton. Le point 7, dans le
-        même accord, donne la majuscule. Le point 8, dans le même accord, donne l'accent ou le
-        signe. {chordKeyLine(chord.keyLegend)}
+        Les points à l'écran ne se touchent qu'en mode interrupteurs au bouton.{" "}
+        {chordKeyLine(chord.keyLegend)}
       </p>
     </div>
   );

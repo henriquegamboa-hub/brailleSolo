@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { RELEASE_GRACE_MS } from "@/lib/braille/encode";
 import {
   KEY_BINDINGS,
-  QWERTY_LEGEND,
-  layoutKeyboard,
-  shownKey,
+  loadKeyLegend,
+  noteLegendFromEvent,
+  serverKeyLegend,
+  subscribeKeyLegend,
 } from "@/lib/braille/keyboard";
 import type { EncodeMode } from "@/lib/braille/types";
 
@@ -43,7 +44,7 @@ function sortedDots(source: Set<number>): number[] {
 export function useChordInput(options: Options) {
   const [previewDots, setPreviewDots] = useState<number[]>([]);
   const [unknown, setUnknown] = useState(false);
-  const [keyLegend, setKeyLegend] = useState(QWERTY_LEGEND);
+  const keyLegend = useSyncExternalStore(subscribeKeyLegend, loadKeyLegend, serverKeyLegend);
   const opts = useRef(options);
   opts.current = options;
 
@@ -343,6 +344,7 @@ export function useChordInput(options: Options) {
   }
 
   function onKeyDown(event: KeyboardEvent) {
+    noteLegendFromEvent(event);
     if (!opts.current.listen) return;
     const target = event.target;
     const typing = target instanceof Element && !!target.closest("dialog, textarea, input, select");
@@ -420,32 +422,6 @@ export function useChordInput(options: Options) {
     prevMode.current = options.mode;
     api.current.cancel();
   }, [options.mode]);
-
-  useEffect(() => {
-    const keyboard = layoutKeyboard();
-    if (!keyboard) return;
-    let cancel = false;
-    const read = () => {
-      keyboard
-        .getLayoutMap()
-        .then((map) => {
-          if (cancel) return;
-          const next: Record<string, string> = {};
-          for (const key of KEY_BINDINGS) next[key.code] = shownKey(map.get(key.code), key.label);
-          setKeyLegend(next);
-        })
-        .catch(() => {});
-    };
-    read();
-    const listen = typeof keyboard.addEventListener === "function";
-    if (listen) keyboard.addEventListener?.("layoutchange", read);
-    else window.addEventListener("focus", read);
-    return () => {
-      cancel = true;
-      if (listen) keyboard.removeEventListener?.("layoutchange", read);
-      else window.removeEventListener("focus", read);
-    };
-  }, []);
 
   return {
     previewDots,

@@ -15,6 +15,9 @@ export function freshSession(config: SessionConfig, items: DrillItem[]): Session
     answers: Array.from({ length: items.length }, () => null as Given | null),
     wrongAttempts: 0,
     corrections: 0,
+    adjustMs: 0,
+    adjustingSince: null,
+    correctUntil: null,
     misses: [],
     notice: null,
     startedAt: Date.now(),
@@ -26,9 +29,35 @@ function atEnd(state: SessionState): boolean {
   return state.endedAt !== null || state.index >= state.items.length;
 }
 
+function graphemes(text: string): string[] {
+  return [...text.normalize("NFC")];
+}
+
+/** Caractère à valider tout de suite, ou null si la saisie n'est pas encore un nouveau signe. */
+function autoGrapheme(previous: string, text: string): string | null {
+  const nextNorm = text.normalize("NFC");
+  if (nextNorm === previous.normalize("NFC")) return null;
+  const next = graphemes(nextNorm);
+  if (next.length === 0) return null;
+  const prev = graphemes(previous);
+  if (next.length === prev.length + 1 && next.slice(0, -1).every((ch, i) => ch === prev[i])) {
+    return next[next.length - 1] ?? null;
+  }
+  if (next.length === 1 || prev.length === 0) return next[0] ?? null;
+  return next[next.length - 1] ?? null;
+}
+
 export function applyDraft(state: SessionState, text: string): SessionState {
   if (atEnd(state) || state.config.mode !== "read") return state;
-  return { ...state, draftText: text, holding: false, notice: null };
+  const drafted = { ...state, draftText: text, holding: false, notice: null };
+  const auto = state.config.content === "chars" && state.config.readCommit === "auto";
+  if (!auto) return drafted;
+  const grapheme = autoGrapheme(state.draftText, text);
+  if (grapheme == null) {
+    if (text.normalize("NFC") === state.draftText.normalize("NFC")) return state;
+    return drafted;
+  }
+  return applyCommit({ ...state, draftText: grapheme });
 }
 
 function noticeFor(state: SessionState, item: DrillItem, blocking: boolean, reveal: boolean): Notice {
@@ -84,7 +113,19 @@ export function applyChord(state: SessionState, dots: number[]): SessionState {
   return applyCommit({ ...state, draftMask: mask });
 }
 
-export function applyCommit(state: SessionState): SessionState {
+function closeAdjust(
+  state: SessionState,
+  now: number,
+): Pick<SessionState, "adjustMs" | "adjustingSince" | "correctUntil"> {
+  const started = state.adjustingSince;
+  return {
+    adjustMs: started == null ? state.adjustMs : state.adjustMs + Math.max(0, now - started),
+    adjustingSince: null,
+    correctUntil: null,
+  };
+}
+
+export function applyCommit(state: SessionState, now = Date.now()): SessionState {
   if (atEnd(state)) return state;
   const item = state.items[state.index];
   if (!item) return state;
@@ -114,22 +155,26 @@ export function applyCommit(state: SessionState): SessionState {
       wrongAttempts: state.wrongAttempts + 1,
       misses: [...state.misses, { index: state.index, givenMask, givenText }],
       notice: noticeFor(state, item, true, state.config.warn),
+      adjustingSince: state.adjustingSince ?? now,
     };
   }
 
   const answers = state.answers.slice();
   answers[state.index] = { correct, givenMask, givenText };
   const index = state.index + 1;
+  const caughtUp = state.correctUntil != null && index >= state.correctUntil;
+  const endAdjust = (state.config.behavior === "block" && state.adjustingSince != null) || caughtUp;
   const finishedBlock = index >= state.items.length && state.config.behavior === "block";
   return {
     ...state,
+    ...(endAdjust ? closeAdjust(state, now) : {}),
     answers,
     index,
     draftMask: 0,
     draftText: "",
     holding: false,
     notice: !correct && state.config.warn ? noticeFor(state, item, false, true) : null,
-    endedAt: finishedBlock ? Date.now() : state.endedAt,
+    endedAt: finishedBlock ? now : state.endedAt,
   };
 }
 
@@ -142,7 +187,7 @@ export function applySpace(state: SessionState): SessionState {
   return applyCommit({ ...state, draftText: " " });
 }
 
-export function applyBackspace(state: SessionState): SessionState {
+export function applyBackspace(state: SessionState, now = Date.now()): SessionState {
   if (state.endedAt) return state;
   const write = state.config.mode === "write";
   const hasDraft =
@@ -166,12 +211,14 @@ export function applyBackspace(state: SessionState): SessionState {
     draftMask: write ? (prev?.givenMask ?? 0) : 0,
     draftText: write ? "" : (prev?.givenText ?? ""),
     notice: null,
+    adjustingSince: state.adjustingSince ?? now,
+    correctUntil: state.correctUntil ?? state.index,
   };
 }
 
-export function applyFinish(state: SessionState): SessionState {
+export function applyFinish(state: SessionState, now = Date.now()): SessionState {
   if (state.endedAt) return state;
-  return { ...state, endedAt: Date.now() };
+  return { ...state, ...closeAdjust(state, now), endedAt: now };
 }
 
 export type SessionStats = {
@@ -183,11 +230,15 @@ export type SessionStats = {
   corrections: number;
   remainingErrors: number;
   correctCount: number;
+  adjustMs: number;
 };
 
 export function summarize(state: SessionState, now = Date.now()): SessionStats {
   const ended = state.endedAt ?? now;
   const elapsedMs = Math.max(0, ended - state.startedAt);
+  const pending =
+    state.adjustingSince == null ? 0 : Math.max(0, ended - state.adjustingSince);
+  const adjustMs = state.adjustMs + pending;
   const characters = state.items.length;
   const minutes = elapsedMs / 60_000;
   const correctCount = state.answers.reduce((n, answer) => n + (answer?.correct ? 1 : 0), 0);
@@ -210,5 +261,6 @@ export function summarize(state: SessionState, now = Date.now()): SessionStats {
     corrections: state.corrections,
     remainingErrors,
     correctCount,
+    adjustMs,
   };
 }

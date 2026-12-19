@@ -5,8 +5,9 @@ import {
   formatInt,
   formatPercent,
 } from "@/lib/braille/format";
+import { LEVELS, LEVEL_PASS, isLevelPassed, levelById } from "@/lib/braille/levels";
 import { summarize } from "@/lib/braille/session";
-import type { SessionState } from "@/lib/braille/types";
+import type { LevelPass, SessionState } from "@/lib/braille/types";
 import { BrailleCell } from "./BrailleCell";
 import { cx } from "./cx";
 
@@ -51,18 +52,29 @@ function rows(session: SessionState): Row[] {
 
 export function ResultsScreen({
   session,
+  passes,
   onRetry,
   onNew,
+  onNext,
 }: {
   session: SessionState;
+  passes: LevelPass[];
   onRetry: () => void;
   onNew: () => void;
+  onNext: () => void;
 }) {
   const stats = summarize(session);
   const write = session.config.mode === "write";
   const block = session.config.behavior === "block";
   const review = rows(session);
   const shown = review.slice(0, 8);
+  const level = session.config.track === "levels" ? levelById(session.config.levelId) : undefined;
+  const levelIndex = level ? LEVELS.findIndex((item) => item.id === level.id) : -1;
+  const nextLevel = levelIndex >= 0 ? LEVELS[levelIndex + 1] : undefined;
+  const levelPassed = stats.accuracy >= LEVEL_PASS;
+  const nextOpen =
+    Boolean(nextLevel) &&
+    (levelPassed || (level ? isLevelPassed(level.id, session.config.mode, passes) : false));
 
   return (
     <div className="flex flex-col gap-8">
@@ -79,6 +91,15 @@ export function ResultsScreen({
         <p className="mt-2 text-lg text-muted">
           Précision · {write ? "écriture" : "lecture"} · {block ? "bloquant" : "correction"}
         </p>
+        {level ? (
+          <p className="mt-2 text-lg text-ink">
+            {levelPassed
+              ? nextLevel
+                ? `${level.title} est réussi. ${nextLevel.title} s'ouvre.`
+                : `${level.title} est réussi. C'est le dernier niveau.`
+              : `${level.title} : cette session est sous 90 %.`}
+          </p>
+        ) : null}
       </div>
 
       <dl className="grid grid-cols-2 gap-2">
@@ -94,6 +115,12 @@ export function ResultsScreen({
             <Stat label="Erreurs restantes" value={formatInt(stats.remainingErrors)} />
           </>
         )}
+        <Stat
+          label="Temps d'ajustement"
+          value={formatDuration(stats.adjustMs)}
+          title="Temps passé à réessayer après une erreur, ou à rectifier après un retour arrière."
+          wide
+        />
       </dl>
 
       <section>
@@ -150,14 +177,42 @@ export function ResultsScreen({
         >
           Nouvelle session
         </button>
+        {level && nextLevel ? (
+          <button
+            type="button"
+            title={
+              nextOpen
+                ? `Lancer ${nextLevel.title}.`
+                : "Réussir ce niveau à 90 % pour ouvrir le suivant."
+            }
+            onClick={onNext}
+            disabled={!nextOpen}
+            className="btn min-h-12 rounded-md text-xl font-semibold sm:col-span-2"
+          >
+            Niveau suivant
+          </button>
+        ) : null}
       </div>
     </div>
   );
 }
 
-function Stat({ label, value, wide }: { label: string; value: string; wide?: boolean }) {
+function Stat({
+  label,
+  value,
+  wide,
+  title,
+}: {
+  label: string;
+  value: string;
+  wide?: boolean;
+  title?: string;
+}) {
   return (
-    <div className={cx("rounded-md border border-line bg-paper px-3 py-3", wide && "col-span-2")}>
+    <div
+      title={title}
+      className={cx("rounded-md border border-line bg-paper px-3 py-3", wide && "col-span-2")}
+    >
       <dt className="text-base text-muted">{label}</dt>
       <dd className="mt-1 text-2xl font-semibold tabular-nums">{value}</dd>
     </div>

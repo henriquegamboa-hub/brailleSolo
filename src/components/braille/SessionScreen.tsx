@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { pointsCode, pointsLabel } from "@/lib/braille/dots";
 import { displayChar, formatDuration, formatInt } from "@/lib/braille/format";
+import { levelById } from "@/lib/braille/levels";
 import { getTable } from "@/lib/braille/tables";
 import type { EncodeMode, ReadView, SessionState } from "@/lib/braille/types";
 import { BrailleCell } from "./BrailleCell";
-import { ChordControls, type ChordHandle } from "./ChordControls";
+import { ChordControls } from "./ChordControls";
 import { cx } from "./cx";
 
 export function SessionScreen({
@@ -36,9 +37,10 @@ export function SessionScreen({
   onFinish: () => void;
   onAbandon: () => void;
 }) {
-  const chordRef = useRef<ChordHandle>(null);
   const [askQuit, setAskQuit] = useState(false);
   const [now, setNow] = useState(() => Date.now());
+  const [pending, setPending] = useState<string | null>(null);
+  const skipAnswer = useRef<string | null>(null);
   const write = session.config.mode === "write";
   const done = session.index >= session.items.length;
   const total = session.items.length;
@@ -50,10 +52,66 @@ export function SessionScreen({
   }, []);
 
   useEffect(() => {
+    setPending(null);
+  }, [session.index, session.draftText]);
+
+  function submitAnswer(value: string) {
+    if (skipAnswer.current === value) return;
+    skipAnswer.current = value;
+    queueMicrotask(() => {
+      skipAnswer.current = null;
+    });
+    setPending(null);
+    onDraft(value);
+  }
+
+  useEffect(() => {
     if (write) return;
     const node = document.getElementById("answer");
     if (node instanceof HTMLInputElement) node.focus({ preventScroll: true });
   }, [write, session.index]);
+
+  useEffect(() => {
+    const blocked =
+      !write &&
+      session.config.content === "chars" &&
+      session.config.readCommit === "auto" &&
+      session.notice?.blocking &&
+      session.draftText !== "";
+    if (!blocked) return;
+    const node = document.getElementById("answer");
+    if (node instanceof HTMLInputElement) node.select();
+  }, [
+    write,
+    session.notice?.nonce,
+    session.notice?.blocking,
+    session.config.content,
+    session.config.readCommit,
+    session.draftText,
+  ]);
+
+  useEffect(() => {
+    if (write || done) return;
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target;
+      if (target instanceof Element && target.closest("button, dialog, select")) return;
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const enter = event.code === "Enter" || event.code === "NumpadEnter";
+      const space = event.code === "Space";
+      const backspace = event.code === "Backspace";
+      if (!enter && !space && !backspace) return;
+      event.preventDefault();
+      if (event.repeat && !backspace) return;
+      const autoChar =
+        session.config.content === "chars" && session.config.readCommit === "auto";
+      if (enter) {
+        if (!autoChar) onCommit();
+      } else if (space) onSpace();
+      else onBackspace();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [write, done, onCommit, onSpace, onBackspace, session]);
 
   useEffect(() => {
     if (!done) return;
@@ -70,6 +128,10 @@ export function SessionScreen({
 
   const elapsed = now - session.startedAt;
   const table = getTable(session.config.tableId);
+  const level =
+    session.config.track === "levels" && session.config.mode !== "train"
+      ? levelById(session.config.levelId)
+      : undefined;
 
   return (
     <div
@@ -118,6 +180,12 @@ export function SessionScreen({
             {formatInt(Math.min(session.index, total))} / {formatInt(total)}
           </p>
         </div>
+        {level ? (
+          <p title={level.hint} className="truncate px-4 pb-2 text-center text-lg font-medium">
+            <span className="sr-only">Niveau en cours. </span>
+            {level.title}
+          </p>
+        ) : null}
         <div className="h-1 bg-paper-2" aria-hidden="true">
           <div className="h-full bg-brass" style={{ width: `${pct}%` }} />
         </div>
@@ -132,7 +200,11 @@ export function SessionScreen({
           ) : done ? (
             <p className="text-muted">Séquence parcourue.</p>
           ) : !write ? (
-            <p className="text-muted">Nommez le signe, puis validez.</p>
+            <p className="text-muted">
+              {session.config.content === "chars" && session.config.readCommit === "auto"
+                ? "Tapez le signe."
+                : "Nommez le signe, puis Entrée."}
+            </p>
           ) : null}
         </div>
 
@@ -168,7 +240,6 @@ export function SessionScreen({
 
         {done ? null : write ? (
           <ChordControls
-            ref={chordRef}
             scope="page"
             mode={encode}
             tempo={tempo}
@@ -192,26 +263,27 @@ export function SessionScreen({
             </label>
             <input
               id="answer"
-              title="Saisir le signe lu, puis Entrée."
-              value={session.draftText}
+              title={
+                session.config.content === "chars" && session.config.readCommit === "auto"
+                  ? "Saisir le signe. Il est validé tout de suite."
+                  : "Saisir le signe lu, puis Entrée."
+              }
+              value={pending ?? session.draftText}
               autoComplete="off"
               autoCorrect="off"
               autoCapitalize="off"
               spellCheck={false}
               enterKeyHint="done"
               placeholder="Votre réponse"
-              onChange={(event) => onDraft(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") {
-                  event.preventDefault();
-                  onCommit();
-                } else if (event.key === " ") {
-                  event.preventDefault();
-                  if (session.draftText === "") onSpace();
-                } else if (event.key === "Backspace" && session.draftText === "") {
-                  event.preventDefault();
-                  onBackspace();
+              onCompositionStart={() => setPending(session.draftText)}
+              onCompositionEnd={(event) => submitAnswer(event.currentTarget.value)}
+              onChange={(event) => {
+                const native = event.nativeEvent;
+                if (native instanceof InputEvent && native.isComposing) {
+                  setPending(event.target.value);
+                  return;
                 }
+                submitAnswer(event.target.value);
               }}
               className={cx(
                 "min-h-12 w-full rounded-md border border-line bg-paper px-3 text-center font-serif text-4xl text-ink placeholder:font-sans placeholder:text-xl placeholder:text-muted",
@@ -242,43 +314,7 @@ export function SessionScreen({
               Voir le score
             </button>
           </div>
-        ) : (
-          <div className="grid grid-cols-3 gap-2">
-            <button
-              type="button"
-              data-action="backspace"
-              title="Effacer la saisie, ou le dernier signe validé."
-              onClick={() => {
-                if (write && chordRef.current?.clearIfAny()) onClearDraft();
-                else onBackspace();
-              }}
-              className="btn min-h-12 rounded-md text-lg font-medium"
-            >
-              Effacer
-            </button>
-            <button
-              type="button"
-              data-action="space"
-              title="Valider un espace."
-              onClick={onSpace}
-              className="btn min-h-12 rounded-md text-lg font-medium"
-            >
-              Espace
-            </button>
-            <button
-              type="button"
-              data-action="commit"
-              title="Valider la cellule ou le signe, et passer au suivant."
-              onClick={() => {
-                if (write) onChord(chordRef.current?.take() ?? []);
-                else onCommit();
-              }}
-              className="btn min-h-12 rounded-md text-lg font-semibold"
-            >
-              Valider
-            </button>
-          </div>
-        )}
+        ) : null}
       </div>
     </div>
   );
