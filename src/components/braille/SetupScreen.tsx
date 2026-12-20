@@ -584,7 +584,7 @@ export function SetupScreen({
           {onLevels
             ? "Le parcours va des lettres a–j jusqu'aux phrases. 90 % dans ce mode ouvre le niveau suivant. Relâchement, appui et interrupteurs au relâchement forment la cellule. Interrupteurs au bouton passe par Encoder. En écriture, Automatique valide dès l'accord et Explicite attend Entrée. En lecture, Automatique valide dès la saisie et Entrée attend la touche."
             : config.mode === "train"
-              ? "Trois rangées. Braille caractère va dans les deux sens : accord vers caractère, et caractère vers cellule. Les autres rangées ont la saisie à gauche et l'affichage à droite."
+              ? "Quatre sections. Braille caractère : un accord affiche le caractère. Clavier caractère : un caractère tapé affiche la cellule. Braille texte et Clavier texte ont la saisie à gauche et l'affichage à droite."
               : config.mode === "write"
                 ? "Le mode d'accord se choisit ci-dessus. Relâchement, appui et interrupteurs au relâchement forment la cellule. Interrupteurs au bouton passe par Encoder. Automatique valide dès l'accord, en caractères comme en texte. Explicite attend Entrée. Espace saisit l'espace. Retour arrière efface. En texte, ce qui est déjà saisi reste affiché."
                 : config.readCommit === "auto"

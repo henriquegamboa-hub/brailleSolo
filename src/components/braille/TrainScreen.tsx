@@ -1,113 +1,28 @@
-import { Fragment, type ReactNode, useEffect, useState } from "react";
+import { Fragment, type ReactNode, useState } from "react";
 import { maskFromDots, pointsCode } from "@/lib/braille/dots";
+import { brailleCodes, cellsOf, downloadBlob, zipStore } from "@/lib/braille/files";
 import { displayChar } from "@/lib/braille/format";
 import { growingCue, spokenChar, spokenDots, useSpokenCue } from "@/lib/braille/speech";
+import { trainingPdf } from "@/lib/braille/exportPdf";
 import { getTable } from "@/lib/braille/tables";
 import type { BrailleTable, EncodeMode } from "@/lib/braille/types";
 import { BrailleCell } from "./BrailleCell";
 import { ChordControls } from "./ChordControls";
+import { FileActions } from "./FileActions";
 import { cx } from "./cx";
 
 const TEXT_LIMIT = 40;
-
-function cellsOf(text: string): string[] {
-  return [...text.normalize("NFC")];
-}
-
-/**
- * Une cellule par jeton, séparés par une espace.
- * Cellule vide : 0. Hors table : ?. Le fichier se termine par un saut de ligne.
- */
-function brailleCodes(text: string, table: BrailleTable): string {
-  const tokens = cellsOf(text).map((ch) => {
-    const entry = table.byChar.get(ch);
-    if (!entry) return "?";
-    return entry.mask === 0 ? "0" : pointsCode(entry.mask);
-  });
-  return `${tokens.join(" ")}\n`;
-}
-
-let saveSlot = 0;
-
-function downloadText(filename: string, content: string) {
-  const blob = new Blob([content], { type: "application/octet-stream" });
-  const url = URL.createObjectURL(blob);
-  const frame = document.createElement("iframe");
-  frame.hidden = true;
-  frame.name = `save-${saveSlot}-${filename}`;
-  saveSlot += 1;
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.rel = "noopener";
-  link.target = frame.name;
-  document.body.append(frame, link);
-  link.click();
-  window.setTimeout(() => {
-    link.remove();
-    frame.remove();
-    URL.revokeObjectURL(url);
-  }, 30000);
-}
-
-type ActionZone = "sign" | "code" | "braille" | "keys";
-
-function TrainActions({
-  copyTitle,
-  onCopy,
-  disabled,
-  saveTitle,
-  onSave,
-  feedback,
-}: {
-  copyTitle: string;
-  onCopy: () => void;
-  disabled: boolean;
-  saveTitle?: string;
-  onSave?: () => void;
-  feedback: string | null;
-}) {
-  return (
-    <div className="mt-3 flex flex-wrap items-center gap-2">
-      <button
-        type="button"
-        title={copyTitle}
-        aria-label={copyTitle}
-        disabled={disabled}
-        onClick={onCopy}
-        className="btn min-h-11 rounded-md px-3 text-lg"
-      >
-        Copier
-      </button>
-      {onSave ? (
-        <button
-          type="button"
-          title={saveTitle}
-          aria-label={saveTitle}
-          disabled={disabled}
-          onClick={onSave}
-          className="btn min-h-11 rounded-md px-3 text-lg"
-        >
-          Sauvegarder
-        </button>
-      ) : null}
-      {feedback ? (
-        <p className="text-lg" aria-hidden="true">
-          {feedback}
-        </p>
-      ) : null}
-    </div>
-  );
-}
 
 function TrainRow({
   title,
   description,
   pairs,
 }: {
-  title: string;
-  description: string;
+  title?: string;
+  description?: string;
   pairs: {
+    title?: string;
+    description?: string;
     input: ReactNode;
     output: ReactNode;
     inputActions?: ReactNode;
@@ -115,32 +30,55 @@ function TrainRow({
   }[];
 }) {
   const wide = pairs.length > 1;
+  const outputBox = (pair: (typeof pairs)[number]) => (
+    <div>
+      {pair.outputActions}
+      <div className="flex min-h-48 items-center justify-center rounded-md border border-line bg-paper px-3 py-6">
+        {pair.output}
+      </div>
+    </div>
+  );
   return (
     <section
       className={
         wide
-          ? "grid items-start gap-4 rounded-lg border border-line p-4 lg:grid-cols-2 xl:grid-cols-[minmax(16rem,1.4fr)_minmax(12rem,1fr)_minmax(10rem,0.8fr)_minmax(12rem,1fr)]"
+          ? "flex flex-col gap-6 rounded-lg border border-line p-4"
           : "grid items-start gap-4 rounded-lg border border-line p-4 lg:grid-cols-2"
       }
     >
-      <div className={wide ? "lg:col-span-2 xl:col-span-4" : "lg:col-span-2"}>
-        <h2 className="title font-serif text-4xl leading-none">{title}</h2>
-        <p className="mt-2 max-w-prose text-lg leading-relaxed text-muted">{description}</p>
-      </div>
-      {pairs.map((pair, index) => (
-        <Fragment key={index}>
-          <div>
-            {pair.input}
-            {pair.inputActions}
-          </div>
-          <div>
-            <div className="flex min-h-48 items-center justify-center rounded-md border border-line bg-paper px-3 py-6">
-              {pair.output}
+      {title ? (
+        <div className={wide ? undefined : "lg:col-span-2"}>
+          <h2 className="title font-serif text-4xl leading-none">{title}</h2>
+          {description ? (
+            <p className="mt-2 max-w-prose text-lg leading-relaxed text-muted">{description}</p>
+          ) : null}
+        </div>
+      ) : null}
+      {pairs.map((pair, index) =>
+        pair.title ? (
+          <div key={index} className="grid items-start gap-4 lg:grid-cols-2">
+            <div className="lg:col-span-2">
+              <h2 className="title font-serif text-4xl leading-none">{pair.title}</h2>
+              {pair.description ? (
+                <p className="mt-2 max-w-prose text-lg leading-relaxed text-muted">{pair.description}</p>
+              ) : null}
             </div>
-            {pair.outputActions}
+            <div>
+              {pair.input}
+              {pair.inputActions}
+            </div>
+            {outputBox(pair)}
           </div>
-        </Fragment>
-      ))}
+        ) : (
+          <Fragment key={index}>
+            <div>
+              {pair.input}
+              {pair.inputActions}
+            </div>
+            {outputBox(pair)}
+          </Fragment>
+        ),
+      )}
     </section>
   );
 }
@@ -269,42 +207,56 @@ export function TrainScreen({
   const [committed, setCommitted] = useState<{ char: string; n: number } | null>(null);
   const [unknownSign, setUnknownSign] = useState(false);
   const [typedChar, setTypedChar] = useState("");
-  const [notice, setNotice] = useState<{ id: number; zone: ActionZone; text: string } | null>(null);
   const cue = trainCue(zone, pulse, committed, typedChar, brailleText, standard, table);
   useSpokenCue(speech, cue.key, cue.text);
 
-  useEffect(() => {
-    if (!notice) return;
-    const timer = window.setTimeout(() => setNotice(null), 3000);
-    return () => window.clearTimeout(timer);
-  }, [notice]);
-
-  function showNotice(actionZone: ActionZone, text: string) {
-    setNotice((current) => ({ id: (current?.id ?? 0) + 1, zone: actionZone, text }));
+  async function copyValue(value: string) {
+    await navigator.clipboard.writeText(value);
   }
 
-  function feedback(actionZone: ActionZone): string | null {
-    return notice?.zone === actionZone ? notice.text : null;
+  function saveText(stem: string, text: string) {
+    downloadBlob(
+      `${stem}.zip`,
+      zipStore([
+        { name: `${stem}.txt`, content: `${text}\n` },
+        { name: `${stem}.brl`, content: brailleCodes(text, table) },
+      ]),
+    );
   }
 
-  async function copyValue(actionZone: ActionZone, value: string) {
-    try {
-      await navigator.clipboard.writeText(value);
-      showNotice(actionZone, "Copié.");
-    } catch {
-      showNotice(actionZone, "Copie impossible.");
-    }
+  function exportPdf(stem: string, text: string) {
+    const theme = document.documentElement.dataset.theme === "light" ? "light" : "dark";
+    downloadBlob(`${stem}.pdf`, trainingPdf(text, table, theme));
   }
 
-  function saveText(actionZone: ActionZone, stem: string, text: string) {
-    downloadText(`${stem}.txt`, text);
-    downloadText(`${stem}.brl`, brailleCodes(text, table));
-    const names =
-      actionZone === "braille" ? "braille.txt et braille.brl" : "clavier.txt et clavier.brl";
-    showNotice(actionZone, `${names} enregistrés dans Téléchargements.`);
+  function sideActions({
+    stem,
+    text,
+    copied,
+    copyTitle,
+    disabled,
+  }: {
+    stem: string;
+    text: string;
+    copied: string;
+    copyTitle: string;
+    disabled: boolean;
+  }) {
+    return (
+      <FileActions
+        copyTitle={copyTitle}
+        saveTitle={`Enregistre ${stem}.zip : ${stem}.txt en UTF-8 et ${stem}.brl, les codes des cellules.`}
+        exportTitle={`Exporte ${stem}.pdf : le texte, puis les cellules avec le signe et le code.`}
+        disabled={disabled}
+        onCopy={() => copyValue(copied)}
+        onSave={() => saveText(stem, text)}
+        onExport={() => exportPdf(stem, text)}
+      />
+    );
   }
 
-  const typedEntry = typedChar === "" ? undefined : table.byChar.get(typedChar);
+  const signText = sign?.char ?? "";
+  const glyphText = typedChar;
 
   function focusZone(next: TrainZone) {
     setZone(next);
@@ -335,9 +287,6 @@ export function TrainScreen({
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-4">
         <h1 className="title font-serif text-7xl leading-none">Entraînement</h1>
-        <div className="sr-only" aria-live="polite">
-          {notice ? <span key={notice.id}>{notice.text}</span> : null}
-        </div>
         <button
           type="button"
           role="switch"
@@ -372,10 +321,10 @@ export function TrainScreen({
       </div>
 
       <TrainRow
-        title="Braille caractère"
-        description="À gauche, un accord affiche le caractère et son code. À droite, un caractère tapé affiche la cellule et son code."
         pairs={[
           {
+            title: "Braille caractère",
+            description: "Un accord affiche le caractère et son code.",
             input: (
               <ChordControls
                 id="braille-sign"
@@ -421,23 +370,22 @@ export function TrainScreen({
                 }}
               />
             ),
+            inputActions: sideActions({
+              stem: "entrainement-braille-caractere",
+              text: signText,
+              copied: sign ? pointsCode(sign.mask) : "",
+              copyTitle: "Copier le code de l'accord.",
+              disabled: sign === null,
+            }),
             output: <SignResult sign={sign} unknown={unknownSign} />,
-            outputActions: (
-              <TrainActions
-                copyTitle="Copier le caractère."
-                disabled={sign === null}
-                feedback={feedback("sign")}
-                onCopy={() => {
-                  if (sign) void copyValue("sign", sign.char);
-                }}
-              />
-            ),
           },
           {
+            title: "Clavier caractère",
+            description: "Un caractère tapé affiche la cellule et son code.",
             input: (
               <>
                 <label htmlFor="typed-char" className="sr-only">
-                  Caractère
+                  Clavier caractère
                 </label>
                 <input
                   id="typed-char"
@@ -458,17 +406,14 @@ export function TrainScreen({
                 />
               </>
             ),
+            inputActions: sideActions({
+              stem: "entrainement-clavier-caractere",
+              text: glyphText,
+              copied: glyphText,
+              copyTitle: "Copier le caractère.",
+              disabled: typedChar === "",
+            }),
             output: <CharCellResult char={typedChar} table={table} />,
-            outputActions: (
-              <TrainActions
-                copyTitle="Copier le code."
-                disabled={!typedEntry}
-                feedback={feedback("code")}
-                onCopy={() => {
-                  if (typedEntry) void copyValue("code", pointsCode(typedEntry.mask));
-                }}
-              />
-            ),
           },
         ]}
       />
@@ -511,30 +456,27 @@ export function TrainScreen({
                 />
               </div>
             ),
-            inputActions: (
-              <TrainActions
-                copyTitle="Copier le texte braille."
-                saveTitle="Enregistre braille.txt en UTF-8 et braille.brl, les codes des cellules."
-                disabled={brailleText === ""}
-                feedback={feedback("braille")}
-                onCopy={() => void copyValue("braille", brailleText)}
-                onSave={() => saveText("braille", "braille", brailleText)}
-              />
-            ),
+            inputActions: sideActions({
+              stem: "entrainement-braille-texte",
+              text: brailleText,
+              copied: brailleText,
+              copyTitle: "Copier le texte braille.",
+              disabled: brailleText === "",
+            }),
             output: <CellResult text={brailleText} table={table} empty="Aucune cellule." />,
           },
         ]}
       />
 
       <TrainRow
-        title="Clavier standard"
+        title="Clavier texte"
         description="Saisissez au clavier. Les cellules du texte s'affichent à droite."
         pairs={[
           {
             input: (
               <>
                 <label htmlFor="standard" className="sr-only">
-                  Clavier standard
+                  Clavier texte
                 </label>
                 <input
                   id="standard"
@@ -555,16 +497,13 @@ export function TrainScreen({
                 />
               </>
             ),
-            inputActions: (
-              <TrainActions
-                copyTitle="Copier le texte du clavier."
-                saveTitle="Enregistre clavier.txt en UTF-8 et clavier.brl, les codes des cellules."
-                disabled={standard === ""}
-                feedback={feedback("keys")}
-                onCopy={() => void copyValue("keys", standard)}
-                onSave={() => saveText("keys", "clavier", standard)}
-              />
-            ),
+            inputActions: sideActions({
+              stem: "entrainement-clavier-texte",
+              text: standard,
+              copied: standard,
+              copyTitle: "Copier le texte du clavier.",
+              disabled: standard === "",
+            }),
             output: <CellResult text={standard} table={table} empty="Aucune cellule." />,
           },
         ]}

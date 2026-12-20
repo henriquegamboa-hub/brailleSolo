@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { pointsCode, pointsLabel } from "@/lib/braille/dots";
+import { trainingPdf } from "@/lib/braille/exportPdf";
+import { brailleCodes, downloadBlob, zipStore } from "@/lib/braille/files";
 import { displayChar, formatDuration, formatInt } from "@/lib/braille/format";
 import { levelById } from "@/lib/braille/levels";
 import { cancelSpeech, practiceCue, speak, useSpokenCue } from "@/lib/braille/speech";
@@ -8,6 +10,7 @@ import { getTable } from "@/lib/braille/tables";
 import type { EncodeMode, ReadView, SessionState } from "@/lib/braille/types";
 import { BrailleCell } from "./BrailleCell";
 import { ChordControls } from "./ChordControls";
+import { FileActions } from "./FileActions";
 import { cx } from "./cx";
 
 export function SessionScreen({
@@ -206,10 +209,47 @@ export function SessionScreen({
   if (cue.text !== "") spoken.current = cue.text;
   useSpokenCue(session.config.speech && (!done || cue.text !== ""), cue.key, cue.text);
   const table = getTable(session.config.tableId);
+  const textMode = session.config.content === "text";
+  const outputText = producedText(session, table, write ? "" : (pending ?? session.draftText));
+  const stem = write ? "ecriture-sortie" : "lecture-sortie";
   const level =
     session.config.track === "levels" && session.config.mode !== "train"
       ? levelById(session.config.levelId)
       : undefined;
+
+  async function copyWritten() {
+    await navigator.clipboard.writeText(outputText);
+  }
+
+  function saveWritten() {
+    downloadBlob(
+      `${stem}.zip`,
+      zipStore([
+        { name: `${stem}.txt`, content: `${outputText}\n` },
+        { name: `${stem}.brl`, content: brailleCodes(outputText, table) },
+      ]),
+    );
+  }
+
+  function exportWritten() {
+    const theme = document.documentElement.dataset.theme === "light" ? "light" : "dark";
+    downloadBlob(`${stem}.pdf`, trainingPdf(outputText, table, theme));
+  }
+
+  const writtenButtons = (
+    <div className="flex justify-center">
+      <FileActions
+        className=""
+        copyTitle="Copier le texte écrit."
+        saveTitle={`Enregistre ${stem}.zip : ${stem}.txt en UTF-8 et ${stem}.brl, les codes des cellules.`}
+        exportTitle={`Exporte ${stem}.pdf : le texte, puis les cellules avec le signe et le code.`}
+        disabled={outputText === ""}
+        onCopy={() => copyWritten()}
+        onSave={saveWritten}
+        onExport={exportWritten}
+      />
+    </div>
+  );
 
   return (
     <div
@@ -317,7 +357,12 @@ export function SessionScreen({
           </div>
         ) : null}
 
-        {session.config.content === "text" ? <WrittenLine session={session} /> : null}
+        {write && textMode ? (
+          <>
+            {writtenButtons}
+            <WrittenLine session={session} />
+          </>
+        ) : null}
 
         <div className="flex justify-center">
           {done ? (
@@ -332,6 +377,10 @@ export function SessionScreen({
             <ReadPrompt session={session} />
           )}
         </div>
+
+        {write && textMode ? null : writtenButtons}
+
+        {!write && textMode ? <WrittenLine session={session} /> : null}
 
         {done ? null : write ? (
           <ChordControls
@@ -429,6 +478,30 @@ export function SessionScreen({
       </div>
     </div>
   );
+}
+
+function producedText(
+  session: SessionState,
+  table: ReturnType<typeof getTable>,
+  draft: string,
+): string {
+  const write = session.config.mode === "write";
+  let text = "";
+  const end = Math.min(session.index, session.answers.length);
+  for (let i = 0; i < end; i++) {
+    const answer = session.answers[i];
+    if (!answer) continue;
+    if (write) {
+      if (answer.givenMask == null) continue;
+      text += answer.givenMask === 0 ? " " : (table.byMask.get(answer.givenMask)?.char ?? "·");
+    } else {
+      text += answer.givenText ?? "";
+    }
+  }
+  if (write && session.draftMask !== 0) {
+    text += table.byMask.get(session.draftMask)?.char ?? "";
+  }
+  return text + draft;
 }
 
 function WritePrompt({ session }: { session: SessionState }) {
