@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { pointsCode, pointsLabel } from "@/lib/braille/dots";
 import { displayChar, formatDuration, formatInt } from "@/lib/braille/format";
 import { levelById } from "@/lib/braille/levels";
+import { cancelSpeech, practiceCue, speak, useSpokenCue } from "@/lib/braille/speech";
+import { charFeedback, feedbackSnap, playError, playOk, unlockSounds } from "@/lib/braille/sound";
 import { getTable } from "@/lib/braille/tables";
 import type { EncodeMode, ReadView, SessionState } from "@/lib/braille/types";
 import { BrailleCell } from "./BrailleCell";
@@ -16,6 +18,8 @@ export function SessionScreen({
   onUnknown,
   onPreview,
   onCommit,
+  onWriteEnter,
+  onRestart,
   onSpace,
   onBackspace,
   onClearDraft,
@@ -30,6 +34,8 @@ export function SessionScreen({
   onUnknown: () => void;
   onPreview: (dots: number[]) => void;
   onCommit: () => void;
+  onWriteEnter: (dots: number[]) => void;
+  onRestart: () => void;
   onSpace: () => void;
   onBackspace: () => void;
   onClearDraft: () => void;
@@ -41,6 +47,10 @@ export function SessionScreen({
   const [now, setNow] = useState(() => Date.now());
   const [pending, setPending] = useState<string | null>(null);
   const skipAnswer = useRef<string | null>(null);
+  const spoken = useRef("");
+  const feedback = useRef(feedbackSnap(session));
+  const composing = useRef(false);
+  const holdCommitKey = useRef(false);
   const write = session.config.mode === "write";
   const done = session.index >= session.items.length;
   const total = session.items.length;
@@ -50,6 +60,24 @@ export function SessionScreen({
     const id = window.setInterval(() => setNow(Date.now()), 200);
     return () => window.clearInterval(id);
   }, []);
+
+  useEffect(() => {
+    const unlock = () => unlockSounds();
+    window.addEventListener("pointerdown", unlock);
+    window.addEventListener("keydown", unlock);
+    return () => {
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
+    };
+  }, []);
+
+  useEffect(() => {
+    const prev = feedback.current;
+    feedback.current = feedbackSnap(session);
+    const kind = charFeedback(prev, session);
+    if (kind === "ok") playOk();
+    else if (kind === "bad") playError();
+  }, [session]);
 
   useEffect(() => {
     setPending(null);
@@ -74,7 +102,6 @@ export function SessionScreen({
   useEffect(() => {
     const blocked =
       !write &&
-      session.config.content === "chars" &&
       session.config.readCommit === "auto" &&
       session.notice?.blocking &&
       session.draftText !== "";
@@ -99,19 +126,62 @@ export function SessionScreen({
       const enter = event.code === "Enter" || event.code === "NumpadEnter";
       const space = event.code === "Space";
       const backspace = event.code === "Backspace";
-      if (!enter && !space && !backspace) return;
+      const composingNow =
+        composing.current || event.isComposing || event.key === "Process" || event.keyCode === 229;
+      if (composingNow) {
+        holdCommitKey.current = true;
+        return;
+      }
+      if (!enter && !space && !backspace) {
+        holdCommitKey.current = false;
+        return;
+      }
+      if (holdCommitKey.current) {
+        holdCommitKey.current = false;
+        event.preventDefault();
+        return;
+      }
       event.preventDefault();
       if (event.repeat && !backspace) return;
-      const autoChar =
-        session.config.content === "chars" && session.config.readCommit === "auto";
+      const autoSign = session.config.readCommit === "auto";
       if (enter) {
-        if (!autoChar) onCommit();
+        if (!autoSign) onCommit();
       } else if (space) onSpace();
       else onBackspace();
     };
+    const onKeyUp = () => {
+      if (!composing.current) holdCommitKey.current = false;
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("keyup", onKeyUp);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keyup", onKeyUp);
+    };
+  }, [write, done, onCommit, onSpace, onBackspace, session]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.repeat) return;
+      const alt = event.code === "AltLeft" || event.code === "AltRight";
+      const ctrl = event.code === "ControlLeft" || event.code === "ControlRight";
+      if (!alt && !ctrl) return;
+      if (event.shiftKey || event.metaKey) return;
+      if (alt ? event.ctrlKey : event.altKey) return;
+      if (!session.config.speech) return;
+      if (alt) {
+        event.preventDefault();
+        cancelSpeech();
+        return;
+      }
+      const text = spoken.current;
+      if (text === "") return;
+      event.preventDefault();
+      speak(text);
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [write, done, onCommit, onSpace, onBackspace, session]);
+  }, [session.config.speech]);
 
   useEffect(() => {
     if (!done) return;
@@ -127,6 +197,14 @@ export function SessionScreen({
   }, [done, onFinish]);
 
   const elapsed = now - session.startedAt;
+  const cue = practiceCue(
+    session.config.mode,
+    session.config.content,
+    session.items,
+    session.index,
+  );
+  if (cue.text !== "") spoken.current = cue.text;
+  useSpokenCue(session.config.speech && (!done || cue.text !== ""), cue.key, cue.text);
   const table = getTable(session.config.tableId);
   const level =
     session.config.track === "levels" && session.config.mode !== "train"
@@ -174,7 +252,15 @@ export function SessionScreen({
               Quitter
             </button>
           )}
-          <p className="text-lg font-medium tabular-nums">{formatDuration(elapsed)}</p>
+          <button
+            type="button"
+            title="Recommencer la même séquence depuis le début."
+            onClick={onRestart}
+            className="btn min-h-9 rounded-md px-2.5 text-lg"
+          >
+            Recommencer
+          </button>
+          <p className="ml-auto text-lg font-medium tabular-nums">{formatDuration(elapsed)}</p>
           <p className="text-lg tabular-nums text-muted">
             <span className="sr-only">Progression </span>
             {formatInt(Math.min(session.index, total))} / {formatInt(total)}
@@ -192,7 +278,10 @@ export function SessionScreen({
       </header>
 
       <div className="mx-auto flex w-full flex-col gap-6 px-4 py-6 pb-10">
-        <div aria-live="polite" className="flex h-16 items-center justify-center text-center text-lg">
+        <div
+          aria-live="polite"
+          className="flex h-16 items-center justify-center text-center text-lg"
+        >
           {session.notice ? (
             <p className={session.notice.tone === "bad" ? "text-danger" : "text-ink"}>
               {session.notice.message}
@@ -201,9 +290,15 @@ export function SessionScreen({
             <p className="text-muted">Séquence parcourue.</p>
           ) : !write ? (
             <p className="text-muted">
-              {session.config.content === "chars" && session.config.readCommit === "auto"
+              {session.config.readCommit === "auto"
                 ? "Tapez le signe."
                 : "Nommez le signe, puis Entrée."}
+            </p>
+          ) : session.config.writeCommit === "enter" ? (
+            <p className="text-muted">
+              {session.draftMask !== 0 && !session.holding
+                ? "Entrée valide le signe."
+                : "Formez le signe, puis Entrée."}
             </p>
           ) : null}
         </div>
@@ -254,7 +349,12 @@ export function SessionScreen({
             onSpace={onSpace}
             onBackspace={onBackspace}
             onClearDraft={onClearDraft}
-            onEnter={(dots) => (done ? onFinish() : onChord(dots))}
+            acceptEnter={session.config.writeCommit === "enter"}
+            onEnter={(dots) => {
+              if (done) onFinish();
+              else if (session.config.writeCommit === "enter") onWriteEnter(dots);
+              else onChord(dots);
+            }}
           />
         ) : (
           <div>
@@ -264,7 +364,7 @@ export function SessionScreen({
             <input
               id="answer"
               title={
-                session.config.content === "chars" && session.config.readCommit === "auto"
+                session.config.readCommit === "auto"
                   ? "Saisir le signe. Il est validé tout de suite."
                   : "Saisir le signe lu, puis Entrée."
               }
@@ -275,11 +375,22 @@ export function SessionScreen({
               spellCheck={false}
               enterKeyHint="done"
               placeholder="Votre réponse"
-              onCompositionStart={() => setPending(session.draftText)}
-              onCompositionEnd={(event) => submitAnswer(event.currentTarget.value)}
+              onCompositionStart={() => {
+                composing.current = true;
+                holdCommitKey.current = true;
+                setPending(session.draftText);
+              }}
+              onCompositionEnd={(event) => {
+                composing.current = false;
+                holdCommitKey.current = true;
+                submitAnswer(event.currentTarget.value);
+                window.setTimeout(() => {
+                  if (!composing.current) holdCommitKey.current = false;
+                }, 0);
+              }}
               onChange={(event) => {
                 const native = event.nativeEvent;
-                if (native instanceof InputEvent && native.isComposing) {
+                if (composing.current || (native instanceof InputEvent && native.isComposing)) {
                   setPending(event.target.value);
                   return;
                 }
@@ -329,7 +440,9 @@ function WritePrompt({ session }: { session: SessionState }) {
       <div className="flex h-32 w-full items-center justify-center">
         <p
           id="current-glyph"
-          className={space ? "text-5xl font-medium tracking-wide" : "font-serif text-9xl leading-none"}
+          className={
+            space ? "text-5xl font-medium tracking-wide" : "font-serif text-9xl leading-none"
+          }
         >
           {space ? "espace" : item.char}
         </p>
@@ -423,8 +536,7 @@ function WrittenLine({ session }: { session: SessionState }) {
     let text = "";
     if (write) {
       if (answer.givenMask == null) continue;
-      text =
-        answer.givenMask === 0 ? " " : (table.byMask.get(answer.givenMask)?.char ?? "·");
+      text = answer.givenMask === 0 ? " " : (table.byMask.get(answer.givenMask)?.char ?? "·");
     } else {
       text = answer.givenText ?? "";
     }

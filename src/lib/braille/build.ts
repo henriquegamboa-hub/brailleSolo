@@ -1,5 +1,5 @@
 import { applyLevel, levelById } from "./levels";
-import type { BrailleTable, DrillItem, SessionConfig } from "./types";
+import type { BrailleTable, CharGroup, DrillItem, SessionConfig } from "./types";
 import { SENTENCES } from "./corpus";
 
 export type BuildResult =
@@ -61,7 +61,29 @@ export function startIssue(config: SessionConfig, table: BrailleTable): string |
   ) {
     return "Choisissez au moins une famille de caractères.";
   }
+  if (config.content === "text") {
+    if (config.textGroups.length === 0) return "Choisissez au moins une famille de caractères.";
+    if (!SENTENCES.some((sentence) => sentenceFits(sentence, table, config.textGroups))) {
+      return "Aucune phrase ne correspond aux familles choisies.";
+    }
+  }
   return null;
+}
+
+/** Une phrase du corpus ne garde que les familles cochées. L'espace reste. */
+function sentenceFits(
+  sentence: string,
+  table: BrailleTable,
+  groups: readonly CharGroup[] | null,
+): boolean {
+  let count = 0;
+  for (const ch of sentence) {
+    const entry = table.byChar.get(ch);
+    if (!entry) return false;
+    if (groups && entry.group !== "space" && !groups.includes(entry.group)) return false;
+    count++;
+  }
+  return count > 0;
 }
 
 function shuffle<T>(list: readonly T[]): T[] {
@@ -94,8 +116,12 @@ function sampleChars(pool: { char: string; mask: number }[], n: number): DrillIt
   return out;
 }
 
-function pickCorpus(target: number, table: BrailleTable): string {
-  const usable = SENTENCES.filter((sentence) => [...sentence].every((ch) => table.byChar.has(ch)));
+function pickCorpus(
+  target: number,
+  table: BrailleTable,
+  groups: readonly CharGroup[] | null,
+): string {
+  const usable = SENTENCES.filter((sentence) => sentenceFits(sentence, table, groups));
   if (usable.length === 0) return "";
   const bag = shuffle(usable);
   let text = "";
@@ -119,8 +145,12 @@ function itemsFromChars(chars: readonly string[], count: number, table: BrailleT
   return { ok: true, items: sampleChars(pool, count), dropped: [] };
 }
 
-function itemsFromText(length: SessionConfig["textLength"], table: BrailleTable): BuildResult {
-  const text = pickCorpus(TEXT_TARGETS[length], table);
+function itemsFromText(
+  length: SessionConfig["textLength"],
+  table: BrailleTable,
+  groups: readonly CharGroup[] | null,
+): BuildResult {
+  const text = pickCorpus(TEXT_TARGETS[length], table, groups);
   if (!text) return { ok: false, error: "Aucune phrase compatible avec cette table." };
   const items: DrillItem[] = [];
   for (const ch of text) {
@@ -131,12 +161,42 @@ function itemsFromText(length: SessionConfig["textLength"], table: BrailleTable)
   return { ok: true, items, dropped: [] };
 }
 
+export function drillSignature(items: readonly { char: string }[]): string {
+  return items.map((item) => item.char).join("");
+}
+
+/**
+ * Même tirage que `buildDrill`.
+ * En aléatoire libre, répète le tirage pour éviter `avoid`, la suite qui vient d'être quittée.
+ */
+export function buildFreshDrill(
+  config: SessionConfig,
+  table: BrailleTable,
+  avoid: string | null,
+): BuildResult {
+  let built = buildDrill(config, table);
+  const redraw =
+    avoid !== null &&
+    config.track !== "levels" &&
+    config.mode !== "train" &&
+    config.source === "random";
+  if (!redraw) return built;
+  for (
+    let attempt = 0;
+    attempt < 12 && built.ok && drillSignature(built.items) === avoid;
+    attempt++
+  ) {
+    built = buildDrill(config, table);
+  }
+  return built;
+}
+
 export function buildDrill(config: SessionConfig, table: BrailleTable): BuildResult {
   if (config.track === "levels" && config.mode !== "train") {
     const level = levelById(applyLevel(config).levelId);
     if (!level) return { ok: false, error: "Choisissez un niveau." };
     if (level.content === "chars") return itemsFromChars(level.chars, level.count, table);
-    return itemsFromText(level.textLength, table);
+    return itemsFromText(level.textLength, table, null);
   }
   if (config.source === "import") {
     const text = normalizeText(config.importText);
@@ -167,5 +227,5 @@ export function buildDrill(config: SessionConfig, table: BrailleTable): BuildRes
     return { ok: true, items: sampleChars(pool, config.charCount), dropped: [] };
   }
 
-  return itemsFromText(config.textLength, table);
+  return itemsFromText(config.textLength, table, config.textGroups);
 }

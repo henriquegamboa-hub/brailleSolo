@@ -69,14 +69,29 @@ const READ_COMMIT = [
   {
     value: "auto" as const,
     label: "Automatique",
-    hint: "Dès le caractère.",
-    title: "Valider dès qu'un caractère est saisi.",
+    hint: "Dès la saisie du signe.",
+    title: "Valider dès qu'un signe est saisi.",
   },
   {
     value: "enter" as const,
     label: "Entrée",
-    hint: "Touche Entrée.",
-    title: "Valider le caractère avec la touche Entrée.",
+    hint: "Appui sur Entrée.",
+    title: "Valider le signe avec la touche Entrée.",
+  },
+];
+
+const WRITE_COMMIT = [
+  {
+    value: "auto" as const,
+    label: "Automatique",
+    hint: "Dès la saisie du signe.",
+    title: "Valider l'accord dès qu'il est formé.",
+  },
+  {
+    value: "enter" as const,
+    label: "Explicite",
+    hint: "Appui sur Entrée.",
+    title: "Valider l'accord avec la touche Entrée.",
   },
 ];
 
@@ -97,6 +112,7 @@ export function SetupScreen({
 }) {
   const table = getTable(config.tableId);
   const issue = startIssue(config, table);
+  const families = config.content === "text" ? config.textGroups : config.groups;
   const imported = config.source === "import" ? previewImport(config.importText, table) : null;
   const level = levelById(config.levelId);
   const onLevels = config.mode !== "train" && config.track === "levels";
@@ -226,32 +242,40 @@ export function SetupScreen({
         ) : null}
 
         {config.mode === "read" ? (
-          <Choice
-            legend="Affichage"
-            value={config.readView}
-            onChange={(readView) => onChange({ readView })}
-            options={[
-              {
-                value: "dots",
-                label: "Points",
-                hint: "La cellule braille.",
-                title: "Afficher les points de la cellule.",
-              },
-              {
-                value: "codes",
-                label: "Codes",
-                hint: "Par exemple 1-2-4.",
-                title: "Afficher les numéros des points, séparés par un trait.",
-              },
-              {
-                value: "both",
-                label: "Les deux",
-                hint: "Cellule et codes.",
-                title: "Afficher la cellule et les numéros des points.",
-              },
-            ]}
-            columns="grid-cols-1 sm:grid-cols-3"
-          />
+          <>
+            <Choice
+              legend="Affichage"
+              value={config.readView}
+              onChange={(readView) => onChange({ readView })}
+              options={[
+                {
+                  value: "dots",
+                  label: "Points",
+                  hint: "La cellule braille.",
+                  title: "Afficher les points de la cellule.",
+                },
+                {
+                  value: "codes",
+                  label: "Codes",
+                  hint: "Par exemple 1-2-4.",
+                  title: "Afficher les numéros des points, séparés par un trait.",
+                },
+                {
+                  value: "both",
+                  label: "Les deux",
+                  hint: "Cellule et codes.",
+                  title: "Afficher la cellule et les numéros des points.",
+                },
+              ]}
+              columns="grid-cols-1 sm:grid-cols-3"
+            />
+            <Choice
+              legend="Validation"
+              value={config.readCommit}
+              onChange={(readCommit) => onChange({ readCommit })}
+              options={READ_COMMIT}
+            />
+          </>
         ) : (
           <>
             <label className="flex flex-col gap-2">
@@ -286,17 +310,16 @@ export function SetupScreen({
                 columns="grid-cols-2 sm:grid-cols-4"
               />
             ) : null}
+            {config.mode === "write" ? (
+              <Choice
+                legend="Validation"
+                value={config.writeCommit}
+                onChange={(writeCommit) => onChange({ writeCommit })}
+                options={WRITE_COMMIT}
+              />
+            ) : null}
           </>
         )}
-
-        {config.mode === "read" && onLevels && level?.content === "chars" ? (
-          <Choice
-            legend="Validation"
-            value={config.readCommit}
-            onChange={(readCommit) => onChange({ readCommit })}
-            options={READ_COMMIT}
-          />
-        ) : null}
 
         {config.mode !== "train" && !onLevels ? (
           <>
@@ -320,15 +343,6 @@ export function SetupScreen({
               ]}
             />
 
-            {config.mode === "read" && config.content === "chars" ? (
-              <Choice
-                legend="Validation"
-                value={config.readCommit}
-                onChange={(readCommit) => onChange({ readCommit })}
-                options={READ_COMMIT}
-              />
-            ) : null}
-
             <Choice
               legend="Source"
               value={config.source}
@@ -348,43 +362,16 @@ export function SetupScreen({
             />
 
             {config.source === "random" && config.content === "chars" ? (
-              <div className="flex flex-col gap-4">
-                <Choice
-                  legend="Longueur"
-                  value={config.charCount}
-                  onChange={(charCount) => onChange({ charCount })}
-                  options={[
-                    { value: 10, label: "10", title: "Dix signes dans la session." },
-                    { value: 20, label: "20", title: "Vingt signes dans la session." },
-                    { value: 40, label: "40", title: "Quarante signes dans la session." },
-                  ]}
-                />
-                <fieldset>
-                  <legend className="mb-2 text-lg font-medium">Familles</legend>
-                  <div className="flex flex-wrap gap-2">
-                    {GROUPS.map((group) => {
-                      const on = config.groups.includes(group.id);
-                      return (
-                        <button
-                          key={group.id}
-                          type="button"
-                          title={group.title}
-                          aria-pressed={on}
-                          onClick={() => {
-                            const groups = on
-                              ? config.groups.filter((id) => id !== group.id)
-                              : [...config.groups, group.id];
-                            onChange({ groups });
-                          }}
-                          className="btn min-h-11 rounded-full px-3 text-lg"
-                        >
-                          {group.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </fieldset>
-              </div>
+              <Choice
+                legend="Longueur"
+                value={config.charCount}
+                onChange={(charCount) => onChange({ charCount })}
+                options={[
+                  { value: 10, label: "10", title: "Dix signes dans la session." },
+                  { value: 20, label: "20", title: "Vingt signes dans la session." },
+                  { value: 40, label: "40", title: "Quarante signes dans la session." },
+                ]}
+              />
             ) : null}
 
             {config.source === "random" && config.content === "text" ? (
@@ -398,6 +385,41 @@ export function SetupScreen({
                   { value: "long", label: "Long", title: "Environ 220 signes." },
                 ]}
               />
+            ) : null}
+
+            {config.source === "random" ? (
+              <fieldset>
+                <legend className="mb-2 text-lg font-medium">
+                  {config.content === "text" ? "Familles du texte" : "Familles"}
+                </legend>
+                <div className="flex flex-wrap gap-2">
+                  {GROUPS.map((group) => {
+                    const on = families.includes(group.id);
+                    return (
+                      <button
+                        key={group.id}
+                        type="button"
+                        title={group.title}
+                        aria-pressed={on}
+                        onClick={() => {
+                          const next = on
+                            ? families.filter((id) => id !== group.id)
+                            : [...families, group.id];
+                          onChange(
+                            config.content === "text" ? { textGroups: next } : { groups: next },
+                          );
+                        }}
+                        className="btn min-h-11 rounded-full px-3 text-lg"
+                      >
+                        {group.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                {config.content === "text" ? (
+                  <p className="mt-2 text-lg text-muted">L'espace reste dans la phrase.</p>
+                ) : null}
+              </fieldset>
             ) : null}
 
             {config.source === "import" ? (
@@ -500,7 +522,9 @@ export function SetupScreen({
                 <span className="block text-lg font-medium">Avertissement d'erreur</span>
                 <span className="mt-1 block text-base leading-snug text-white/80">
                   {config.warn
-                    ? "Rouge immédiat, et la bonne réponse s'affiche."
+                    ? config.speech
+                      ? "Rouge immédiat. La bonne réponse après deux erreurs sur le même signe. Un son clair si c'est juste, grave en cas d'erreur."
+                      : "Rouge immédiat. La bonne réponse s'affiche après deux erreurs sur le même signe."
                     : "Aucune indication. En mode bloquant : « réessayez », sans la solution."}
                 </span>
               </span>
@@ -522,16 +546,50 @@ export function SetupScreen({
           </>
         ) : null}
 
+        <button
+          type="button"
+          role="switch"
+          title="Activer ou couper les annonces vocales. Le choix est conservé."
+          aria-checked={config.speech}
+          onClick={() => onChange({ speech: !config.speech })}
+          className="btn flex min-h-11 items-center justify-between gap-4 rounded-md px-3 py-3 text-left"
+        >
+          <span>
+            <span className="block text-lg font-medium">Sortie vocale</span>
+            <span className="mt-1 block text-base leading-snug text-white/80">
+              {config.speech
+                ? config.warn && config.mode !== "train"
+                  ? "Écriture : signe ou mot complet. Lecture : points, et le mot en texte. Un son clair si c'est juste, grave en cas d'erreur."
+                  : "Écriture : signe ou mot complet. Lecture : points, et le mot en texte."
+                : "Coupée."}
+            </span>
+          </span>
+          <span
+            className={cx(
+              "relative h-7 w-12 shrink-0 rounded-full p-0.5",
+              config.speech ? "bg-white/25" : "bg-black/40",
+            )}
+            aria-hidden="true"
+          >
+            <span
+              className={cx(
+                "block size-6 rounded-full transition-transform",
+                config.speech ? "translate-x-5 bg-white" : "bg-white/55",
+              )}
+            />
+          </span>
+        </button>
+
         <p className="text-lg leading-relaxed text-muted">
           {onLevels
-            ? "Le parcours va des lettres a–j jusqu'aux phrases. 90 % dans ce mode ouvre le niveau suivant. Relâchement, appui et interrupteurs au relâchement valident la cellule. Interrupteurs au bouton passe par Encoder."
+            ? "Le parcours va des lettres a–j jusqu'aux phrases. 90 % dans ce mode ouvre le niveau suivant. Relâchement, appui et interrupteurs au relâchement forment la cellule. Interrupteurs au bouton passe par Encoder. En écriture, Automatique valide dès l'accord et Explicite attend Entrée. En lecture, Automatique valide dès la saisie et Entrée attend la touche."
             : config.mode === "train"
               ? "Trois rangées. Braille caractère va dans les deux sens : accord vers caractère, et caractère vers cellule. Les autres rangées ont la saisie à gauche et l'affichage à droite."
               : config.mode === "write"
-                ? "Le mode d'accord se choisit ci-dessus. Relâchement, appui et interrupteurs au relâchement valident la cellule. Interrupteurs au bouton passe par Encoder. Entrée valide, Espace saisit l'espace, Retour arrière efface. En texte, ce qui est déjà saisi reste affiché."
-                : config.content === "chars" && config.readCommit === "auto"
-                  ? "Points, codes, ou les deux. Le caractère est validé dès qu'il est saisi. Espace saisit l'espace. Retour arrière efface."
-                  : "Points, codes, ou les deux. Tapez le caractère, puis Entrée. Espace saisit l'espace. Retour arrière efface. En texte, la saisie déjà faite reste affichée."}
+                ? "Le mode d'accord se choisit ci-dessus. Relâchement, appui et interrupteurs au relâchement forment la cellule. Interrupteurs au bouton passe par Encoder. Automatique valide dès l'accord, en caractères comme en texte. Explicite attend Entrée. Espace saisit l'espace. Retour arrière efface. En texte, ce qui est déjà saisi reste affiché."
+                : config.readCommit === "auto"
+                  ? "Points, codes, ou les deux. Le signe est validé dès qu'il est saisi, en caractères comme en texte. Espace saisit l'espace. Retour arrière efface. En texte, ce qui est déjà saisi reste affiché."
+                  : "Points, codes, ou les deux. Tapez le signe, puis Entrée, en caractères comme en texte. Espace saisit l'espace. Retour arrière efface. En texte, la saisie déjà faite reste affichée."}
         </p>
       </div>
 

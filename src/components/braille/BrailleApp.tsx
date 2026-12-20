@@ -8,7 +8,7 @@ import {
   type ReactNode,
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
-import { buildDrill } from "@/lib/braille/build";
+import { buildDrill, buildFreshDrill, drillSignature } from "@/lib/braille/build";
 import { preferredEncode } from "@/lib/braille/encode";
 import {
   chordKeyLine,
@@ -32,6 +32,7 @@ import {
   applyChord,
   applyCommit,
   applyDraft,
+  applyWriteEnter,
   applyFinish,
   applyPreview,
   applySpace,
@@ -140,6 +141,7 @@ export function BrailleApp() {
   const keyLegend = useSyncExternalStore(subscribeKeyLegend, loadKeyLegend, serverKeyLegend);
   const frameRef = useRef<HTMLDivElement>(null);
   const saved = useRef<string | null>(null);
+  const lastRandom = useRef<string | null>(null);
 
   useEffect(() => watchLayoutLegend(), []);
 
@@ -272,8 +274,14 @@ export function BrailleApp() {
     }
     const ready = applyLevel(config);
     if (ready.track === "levels" && !isLevelOpen(ready.levelId, ready.mode, passes)) return;
-    const built = buildDrill(ready, getTable(ready.tableId));
+    const random = ready.track !== "levels" && ready.source === "random";
+    const built = buildFreshDrill(
+      ready,
+      getTable(ready.tableId),
+      random ? lastRandom.current : null,
+    );
     if (!built.ok) return;
+    if (random) lastRandom.current = drillSignature(built.items);
     setSession(freshSession(ready, built.items));
   };
 
@@ -376,6 +384,14 @@ export function BrailleApp() {
                 setSession((current) => (current ? applyPreview(current, dots) : current))
               }
               onCommit={() => setSession((current) => (current ? applyCommit(current) : current))}
+              onWriteEnter={(dots) =>
+                setSession((current) => (current ? applyWriteEnter(current, dots) : current))
+              }
+              onRestart={() =>
+                setSession((current) =>
+                  current ? freshSession(current.config, current.items) : current,
+                )
+              }
               onSpace={() => setSession((current) => (current ? applySpace(current) : current))}
               onBackspace={() =>
                 setSession((current) => (current ? applyBackspace(current) : current))
@@ -452,21 +468,24 @@ export function BrailleApp() {
                               </li>
                               <li>
                                 En écriture, le mode d'accord se choisit avant la session.
-                                Relâchement, appui, interrupteurs au relâchement : l'accord valide
-                                la cellule. Interrupteurs au bouton : les points s'allument, puis
-                                Encoder. Un accord inconnu est refusé.
+                                Relâchement, appui, interrupteurs au relâchement : l'accord forme la
+                                cellule. Interrupteurs au bouton : les points s'allument, puis
+                                Encoder. Automatique valide dès l'accord. Explicite attend Entrée.
+                                Un accord inconnu est refusé.
                               </li>
                               <li>{chordKeyLine(keyLegend)}</li>
                               <li>
-                                En lecture, l'affichage est Points, Codes ou Les deux. En
-                                caractères, Automatique valide dès la saisie, et Entrée attend la
-                                touche. En texte, tapez le signe, puis Entrée. La saisie déjà faite
-                                reste affichée.
+                                En lecture, l'affichage est Points, Codes ou Les deux. Automatique
+                                valide dès la saisie, et Entrée attend la touche, en caractères
+                                comme en texte. En texte, la saisie déjà faite reste affichée.
                               </li>
                               <li>
-                                Entrée valide, sauf en lecture de caractères automatique. Espace
-                                valide un espace. Retour arrière efface la saisie, ou revient au
-                                signe précédent.
+                                Entrée valide, sauf en lecture automatique et en écriture
+                                automatique. Espace valide un espace. Retour arrière efface la
+                                saisie, ou revient au signe précédent. Alt arrête la voix du signe
+                                ou du mot en cours. Ctrl la redit. Recommencer relance la même
+                                séquence. Après Quitter, une nouvelle session aléatoire en tire une
+                                autre.
                               </li>
                               <li>
                                 Bloquant n'avance qu'avec la bonne cellule : le temps d'ajustement
@@ -475,22 +494,37 @@ export function BrailleApp() {
                                 quitté. Le score l'affiche avec le reste.
                               </li>
                               <li>
-                                L'avertissement, s'il est actif, montre l'erreur en rouge et la
-                                réponse attendue. Sinon, le mode bloquant dit seulement de
-                                réessayer.
+                                L'avertissement, s'il est actif, montre l'erreur en rouge. La
+                                réponse attendue s'affiche après deux erreurs sur le même signe.
+                                Sinon, le mode bloquant dit seulement de réessayer. Si
+                                l'avertissement et la sortie vocale sont actifs, un son clair
+                                confirme une bonne saisie et un son plus grave signale l'erreur.
                               </li>
                               <li>
-                                Niveaux suit un parcours, des lettres a–j jusqu'aux phrases. Le nom du
-                                niveau en cours reste en haut de la page. 90 % dans le même mode
+                                La sortie vocale se choisit ici et reste en mémoire. En écriture,
+                                elle dit le caractère, ou le mot complet. En lecture, elle dit les
+                                points ; en texte, le mot complet, puis les points. En entraînement,
+                                elle dit le caractère ou les points de la zone active, et le mot
+                                complet quand un espace ou une ponctuation ferme le mot. Avec
+                                l'avertissement, un son clair suit une bonne saisie et un son plus
+                                grave suit une erreur. Elle se coupe aussi sur place. Quitter un
+                                écran, la désactiver ou terminer une session coupe la parole.
+                              </li>
+                              <li>
+                                Niveaux suit un parcours, des lettres a–j jusqu'aux phrases. Le nom
+                                du niveau en cours reste en haut de la page. 90 % dans le même mode
                                 ouvre le niveau suivant. Niveau suivant le lance aussitôt. Libre
                                 laisse choisir les familles et le texte.
                               </li>
                               <li>
                                 Voir la table montre les accords présents, dans la grille des
                                 lettres, accents, chiffres et signes. Commencer lance la session
-                                notée. Ouvrir lance l'entraînement. Gérer les sessions montre les
-                                totaux et permet d'effacer, tout ou par mode. Sombre et Clair se
-                                souviennent du thème.
+                                notée. Ouvrir lance l'entraînement. Copier y place le caractère, le
+                                code ou le texte dans le presse-papier. Sauvegarder, sous les deux
+                                textes, enregistre le texte en UTF-8 (.txt) et les codes des
+                                cellules (.brl). Gérer les sessions montre les totaux et permet
+                                d'effacer, tout ou par mode. Sombre et Clair se souviennent du
+                                thème.
                               </li>
                             </ul>
                           </DocButton>
@@ -540,6 +574,8 @@ export function BrailleApp() {
                     tableId={config.tableId}
                     encode={config.encode}
                     tempo={config.tempo}
+                    speech={config.speech}
+                    onSpeech={(speech) => patch({ speech })}
                   />
                 ) : phase === "sessions" ? (
                   <SessionsScreen history={history} onClear={clearSessions} />

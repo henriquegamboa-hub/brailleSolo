@@ -19,6 +19,7 @@ export function freshSession(config: SessionConfig, items: DrillItem[]): Session
     adjustingSince: null,
     correctUntil: null,
     misses: [],
+    missByIndex: Array.from({ length: items.length }, () => 0),
     notice: null,
     startedAt: Date.now(),
     endedAt: null,
@@ -50,7 +51,7 @@ function autoGrapheme(previous: string, text: string): string | null {
 export function applyDraft(state: SessionState, text: string): SessionState {
   if (atEnd(state) || state.config.mode !== "read") return state;
   const drafted = { ...state, draftText: text, holding: false, notice: null };
-  const auto = state.config.content === "chars" && state.config.readCommit === "auto";
+  const auto = state.config.readCommit === "auto";
   if (!auto) return drafted;
   const grapheme = autoGrapheme(state.draftText, text);
   if (grapheme == null) {
@@ -60,13 +61,21 @@ export function applyDraft(state: SessionState, text: string): SessionState {
   return applyCommit({ ...state, draftText: grapheme });
 }
 
-function noticeFor(state: SessionState, item: DrillItem, blocking: boolean, reveal: boolean): Notice {
+function noticeFor(
+  state: SessionState,
+  item: DrillItem,
+  blocking: boolean,
+  warn: boolean,
+  reveal: boolean,
+): Notice {
   return {
     nonce: (state.notice?.nonce ?? 0) + 1,
-    tone: reveal ? "bad" : "neutral",
+    tone: warn ? "bad" : "neutral",
     message: reveal
       ? `« ${displayChar(item.char)} » n'est pas juste.`
-      : "Ce n'est pas ça. Réessayez.",
+      : warn
+        ? "Ce n'est pas juste."
+        : "Ce n'est pas ça. Réessayez.",
     reveal,
     revealMask: item.mask,
     revealChar: item.char,
@@ -74,8 +83,23 @@ function noticeFor(state: SessionState, item: DrillItem, blocking: boolean, reve
   };
 }
 
+function noteMiss(state: SessionState): number[] {
+  const missByIndex = state.missByIndex.slice();
+  missByIndex[state.index] = (missByIndex[state.index] ?? 0) + 1;
+  return missByIndex;
+}
+
+/** L'attendu ne s'affiche qu'après deux erreurs sur le même signe. */
+function shouldReveal(warn: boolean, missByIndex: readonly number[], index: number): boolean {
+  return warn && (missByIndex[index] ?? 0) >= 2;
+}
+
 export function applyPreview(state: SessionState, dots: number[]): SessionState {
   if (atEnd(state) || state.config.mode !== "write") return state;
+  if (state.config.writeCommit === "enter") {
+    if (dots.length === 0 || state.notice === null) return state;
+    return { ...state, holding: false, notice: null };
+  }
   const draftMask = maskFromDots(dots);
   if (dots.length === 0) {
     return draftMask === state.draftMask ? state : { ...state, draftMask };
@@ -104,13 +128,42 @@ export function applyUnknown(state: SessionState): SessionState {
   };
 }
 
-/** Valide l'accord. Un accord non vide absent de la table est refusé. */
+/** Valide l'accord. Un accord non vide absent de la table est refusé. En explicite, il attend Entrée. */
 export function applyChord(state: SessionState, dots: number[]): SessionState {
   if (atEnd(state) || state.config.mode !== "write") return state;
-  if (dots.length === 0) return applyCommit({ ...state, draftMask: 0 });
+  if (dots.length === 0) {
+    if (state.config.writeCommit === "enter") return state;
+    return applyCommit({ ...state, draftMask: 0 });
+  }
   const mask = maskFromDots(dots);
   if (!getTable(state.config.tableId).byMask.has(mask)) return applyUnknown(state);
-  return applyCommit({ ...state, draftMask: mask });
+  const staged = { ...state, draftMask: mask, holding: false, notice: null };
+  if (state.config.writeCommit === "enter") return staged;
+  return applyCommit(staged);
+}
+
+/** Entrée en écriture explicite : valide l'accord déjà formé, ou celui encore tenu. */
+export function applyWriteEnter(state: SessionState, dots: number[]): SessionState {
+  if (atEnd(state) || state.config.mode !== "write") return state;
+  if (state.config.writeCommit !== "enter") return applyChord(state, dots);
+  const staged = dots.length > 0 ? applyChord(state, dots) : state;
+  if (dots.length > 0 && staged.draftMask === 0) return staged;
+  const item = staged.items[staged.index];
+  if (staged.draftMask === 0 && item) {
+    return {
+      ...staged,
+      notice: {
+        nonce: (staged.notice?.nonce ?? 0) + 1,
+        tone: "neutral",
+        message: "Formez un accord, ou la touche espace.",
+        reveal: false,
+        revealMask: item.mask,
+        revealChar: item.char,
+        blocking: false,
+      },
+    };
+  }
+  return applyCommit(staged);
 }
 
 function closeAdjust(
@@ -150,15 +203,24 @@ export function applyCommit(state: SessionState, now = Date.now()): SessionState
   const correct = write ? givenMask === item.mask : givenText === item.char.normalize("NFC");
 
   if (!correct && state.config.behavior === "block") {
+    const missByIndex = noteMiss(state);
     return {
       ...state,
       wrongAttempts: state.wrongAttempts + 1,
       misses: [...state.misses, { index: state.index, givenMask, givenText }],
-      notice: noticeFor(state, item, true, state.config.warn),
+      missByIndex,
+      notice: noticeFor(
+        state,
+        item,
+        true,
+        state.config.warn,
+        shouldReveal(state.config.warn, missByIndex, state.index),
+      ),
       adjustingSince: state.adjustingSince ?? now,
     };
   }
 
+  const missByIndex = correct ? state.missByIndex : noteMiss(state);
   const answers = state.answers.slice();
   answers[state.index] = { correct, givenMask, givenText };
   const index = state.index + 1;
@@ -173,7 +235,11 @@ export function applyCommit(state: SessionState, now = Date.now()): SessionState
     draftMask: 0,
     draftText: "",
     holding: false,
-    notice: !correct && state.config.warn ? noticeFor(state, item, false, true) : null,
+    missByIndex,
+    notice:
+      !correct && state.config.warn
+        ? noticeFor(state, item, false, true, shouldReveal(true, missByIndex, state.index))
+        : null,
     endedAt: finishedBlock ? now : state.endedAt,
   };
 }
@@ -199,7 +265,6 @@ export function applyBackspace(state: SessionState, now = Date.now()): SessionSt
   if (state.holding) return { ...state, holding: false, notice: null };
   if (state.config.behavior !== "correct" || state.index === 0) return state;
   const index = state.index - 1;
-  const prev = state.answers[index];
   const answers = state.answers.slice();
   answers[index] = null;
   return {
@@ -207,9 +272,9 @@ export function applyBackspace(state: SessionState, now = Date.now()): SessionSt
     index,
     answers,
     corrections: state.corrections + 1,
-    holding: true,
-    draftMask: write ? (prev?.givenMask ?? 0) : 0,
-    draftText: write ? "" : (prev?.givenText ?? ""),
+    holding: false,
+    draftMask: 0,
+    draftText: "",
     notice: null,
     adjustingSince: state.adjustingSince ?? now,
     correctUntil: state.correctUntil ?? state.index,
@@ -236,8 +301,7 @@ export type SessionStats = {
 export function summarize(state: SessionState, now = Date.now()): SessionStats {
   const ended = state.endedAt ?? now;
   const elapsedMs = Math.max(0, ended - state.startedAt);
-  const pending =
-    state.adjustingSince == null ? 0 : Math.max(0, ended - state.adjustingSince);
+  const pending = state.adjustingSince == null ? 0 : Math.max(0, ended - state.adjustingSince);
   const adjustMs = state.adjustMs + pending;
   const characters = state.items.length;
   const minutes = elapsedMs / 60_000;

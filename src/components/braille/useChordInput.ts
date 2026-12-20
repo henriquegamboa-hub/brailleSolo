@@ -35,6 +35,8 @@ type Options = {
   onBackspace?: () => void;
   onClearDraft?: () => void;
   onEnter?: (dots: number[]) => void;
+  /** Écriture explicite : Entrée valide tout de suite, même juste après l'accord. */
+  acceptEnter?: boolean;
 };
 
 function sortedDots(source: Set<number>): number[] {
@@ -361,6 +363,11 @@ export function useChordInput(options: Options) {
     const chording = heldRef.current.size > 0;
     if (event.code === "Enter" || event.code === "NumpadEnter") {
       event.preventDefault();
+      if (opts.current.acceptEnter) {
+        if (event.repeat) return;
+        opts.current.onEnter?.(take());
+        return;
+      }
       if (chording || Date.now() - lastCommitAt.current < ENTER_GUARD_MS) return;
       const dots = previewRef.current.slice();
       togglesRef.current.clear();
