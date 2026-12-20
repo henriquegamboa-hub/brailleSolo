@@ -528,15 +528,16 @@ export function BrailleApp() {
                                 en entraînement, en écriture et en lecture. Ils restent inactifs
                                 tant que rien n'est écrit. Copier place le texte dans le
                                 presse-papier. En Braille caractère, il place le code de l'accord.
+                                En Braille texte, il place les codes des cellules.
                                 Sauvegarder enregistre dans Téléchargements une archive zip avec le
                                 texte en UTF-8 (.txt), terminé par un saut de ligne, et les codes
-                                des cellules (.brl). En entraînement, les archives s'appellent
+                                des cellules (.dot). En entraînement, les archives s'appellent
                                 entrainement-braille-caractere, entrainement-clavier-caractere,
                                 entrainement-braille-texte et entrainement-clavier-texte. En
                                 écriture, l'archive s'appelle ecriture-sortie. En lecture,
                                 lecture-sortie. Exporter crée un PDF avec le texte, puis les
                                 cellules, les signes et les codes, dans les couleurs du thème,
-                                sombre ou clair. Après le clic, le bouton affiche Copié, TXT/BRL ou
+                                sombre ou clair. Après le clic, le bouton affiche Copié, ZIP ou
                                 PDF pendant deux secondes. Il devient gris, et le texte reste
                                 blanc.
                               </li>

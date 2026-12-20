@@ -7,7 +7,7 @@ export function cellsOf(text: string): string[] {
 
 /**
  * Une cellule par jeton, séparés par une espace.
- * Cellule vide : 0. Hors table : ?. Le fichier se termine par un saut de ligne.
+ * Cellule vide : 0. Hors table : ?. Le fichier .dot se termine par un saut de ligne.
  */
 export function brailleCodes(text: string, table: BrailleTable): string {
   const tokens = cellsOf(text).map((ch) => {
@@ -41,9 +41,17 @@ function crc32(data: Uint8Array): number {
   return (crc ^ 0xffffffff) >>> 0;
 }
 
+/** Date et heure locales, au format DOS attendu par le zip. */
+function dosStamp(now = new Date()): { time: number; date: number } {
+  const time = (now.getHours() << 11) | (now.getMinutes() << 5) | Math.floor(now.getSeconds() / 2);
+  const date = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+  return { time, date };
+}
+
 /** Archive non compressée : un seul téléchargement, lisible partout. */
 export function zipStore(files: { name: string; content: string }[]): Blob {
   const encoder = new TextEncoder();
+  const stamp = dosStamp();
   const locals: Uint8Array[] = [];
   const centrals: Uint8Array[] = [];
   let offset = 0;
@@ -57,6 +65,8 @@ export function zipStore(files: { name: string; content: string }[]): Blob {
     localView.setUint16(4, 20, true);
     localView.setUint16(6, 0x0800, true);
     localView.setUint16(8, 0, true);
+    localView.setUint16(10, stamp.time, true);
+    localView.setUint16(12, stamp.date, true);
     localView.setUint32(14, crc, true);
     localView.setUint32(18, data.length, true);
     localView.setUint32(22, data.length, true);
@@ -71,6 +81,8 @@ export function zipStore(files: { name: string; content: string }[]): Blob {
     centralView.setUint16(4, 20, true);
     centralView.setUint16(6, 20, true);
     centralView.setUint16(8, 0x0800, true);
+    centralView.setUint16(12, stamp.time, true);
+    centralView.setUint16(14, stamp.date, true);
     centralView.setUint32(16, crc, true);
     centralView.setUint32(20, data.length, true);
     centralView.setUint32(24, data.length, true);
