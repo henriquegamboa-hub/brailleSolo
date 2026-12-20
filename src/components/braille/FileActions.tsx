@@ -102,7 +102,7 @@ export function FileActions({
       {onSave ? (
         <ActionButton
           label="Sauvegarder"
-          flashLabel="TXT/BRL"
+          flashLabel="ZIP"
           title={saveTitle}
           disabled={disabled}
           flashing={flash === "save"}
@@ -127,7 +127,7 @@ export function FileActions({
       ) : null}
       <span className="sr-only" aria-live="polite">
         {flash === "copy" ? "Copié" : null}
-        {flash === "save" ? "TXT/BRL" : null}
+        {flash === "save" ? "ZIP" : null}
         {flash === "export" ? "PDF" : null}
         {copyError ? "Copie impossible." : null}
       </span>

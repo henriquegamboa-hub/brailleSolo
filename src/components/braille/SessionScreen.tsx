@@ -226,7 +226,7 @@ export function SessionScreen({
       `${stem}.zip`,
       zipStore([
         { name: `${stem}.txt`, content: `${outputText}\n` },
-        { name: `${stem}.brl`, content: brailleCodes(outputText, table) },
+        { name: `${stem}.dot`, content: brailleCodes(outputText, table) },
       ]),
     );
   }
@@ -241,7 +241,7 @@ export function SessionScreen({
       <FileActions
         className=""
         copyTitle="Copier le texte écrit."
-        saveTitle={`Enregistre ${stem}.zip : ${stem}.txt en UTF-8 et ${stem}.brl, les codes des cellules.`}
+        saveTitle={`Enregistre ${stem}.zip : ${stem}.txt en UTF-8 et ${stem}.dot, les codes des cellules.`}
         exportTitle={`Exporte ${stem}.pdf : le texte, puis les cellules avec le signe et le code.`}
         disabled={outputText === ""}
         onCopy={() => copyWritten()}

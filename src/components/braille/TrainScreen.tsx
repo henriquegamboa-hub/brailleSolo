@@ -219,7 +219,7 @@ export function TrainScreen({
       `${stem}.zip`,
       zipStore([
         { name: `${stem}.txt`, content: `${text}\n` },
-        { name: `${stem}.brl`, content: brailleCodes(text, table) },
+        { name: `${stem}.dot`, content: brailleCodes(text, table) },
       ]),
     );
   }
@@ -245,7 +245,7 @@ export function TrainScreen({
     return (
       <FileActions
         copyTitle={copyTitle}
-        saveTitle={`Enregistre ${stem}.zip : ${stem}.txt en UTF-8 et ${stem}.brl, les codes des cellules.`}
+        saveTitle={`Enregistre ${stem}.zip : ${stem}.txt en UTF-8 et ${stem}.dot, les codes des cellules.`}
         exportTitle={`Exporte ${stem}.pdf : le texte, puis les cellules avec le signe et le code.`}
         disabled={disabled}
         onCopy={() => copyValue(copied)}
@@ -459,8 +459,8 @@ export function TrainScreen({
             inputActions: sideActions({
               stem: "entrainement-braille-texte",
               text: brailleText,
-              copied: brailleText,
-              copyTitle: "Copier le texte braille.",
+              copied: brailleCodes(brailleText, table).replace(/\n$/, ""),
+              copyTitle: "Copier les codes du texte braille.",
               disabled: brailleText === "",
             }),
             output: <CellResult text={brailleText} table={table} empty="Aucune cellule." />,
