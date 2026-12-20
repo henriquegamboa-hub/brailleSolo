@@ -22,6 +22,7 @@ export const defaultConfig = (): SessionConfig => ({
   behavior: "block",
   warn: true,
   groups: ["lower", "accent"],
+  textGroups: [...GROUPS],
   charCount: 10,
   textLength: "short",
   importText: "",
@@ -30,10 +31,20 @@ export const defaultConfig = (): SessionConfig => ({
   tempo: 0,
   readView: "dots",
   readCommit: "enter",
+  writeCommit: "auto",
+  speech: false,
 });
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
+}
+
+function chosenGroups(value: unknown, fallback: readonly CharGroup[]): CharGroup[] {
+  if (!Array.isArray(value)) return [...fallback];
+  const groups = value.filter(
+    (group): group is CharGroup => typeof group === "string" && GROUPS.includes(group as CharGroup),
+  );
+  return groups.length > 0 ? groups : [...fallback];
 }
 
 export function loadConfig(): SessionConfig {
@@ -44,11 +55,6 @@ export function loadConfig(): SessionConfig {
     if (!raw) return base;
     const data: unknown = JSON.parse(raw);
     if (!isRecord(data)) return base;
-    const groups = Array.isArray(data.groups)
-      ? data.groups.filter(
-          (g): g is CharGroup => typeof g === "string" && GROUPS.includes(g as CharGroup),
-        )
-      : base.groups;
     const charCount =
       data.charCount === 10 || data.charCount === 20 || data.charCount === 40
         ? data.charCount
@@ -65,7 +71,8 @@ export function loadConfig(): SessionConfig {
           : base.tableId,
       behavior: data.behavior === "correct" ? "correct" : "block",
       warn: typeof data.warn === "boolean" ? data.warn : base.warn,
-      groups: groups.length > 0 ? groups : base.groups,
+      groups: chosenGroups(data.groups, base.groups),
+      textGroups: chosenGroups(data.textGroups, base.textGroups),
       charCount,
       textLength:
         data.textLength === "medium" || data.textLength === "long" ? data.textLength : "short",
@@ -75,6 +82,8 @@ export function loadConfig(): SessionConfig {
       tempo: tempoMs(data.tempo),
       readView: data.readView === "codes" || data.readView === "both" ? data.readView : "dots",
       readCommit: data.readCommit === "auto" ? "auto" : "enter",
+      writeCommit: data.writeCommit === "enter" ? "enter" : "auto",
+      speech: typeof data.speech === "boolean" ? data.speech : base.speech,
     };
   } catch {
     return base;

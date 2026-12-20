@@ -35,6 +35,8 @@ type Props = {
   onBackspace?: () => void;
   onClearDraft?: () => void;
   onEnter?: (dots: number[]) => void;
+  /** Écriture explicite : Entrée valide l'accord, sans attendre après le relâchement. */
+  acceptEnter?: boolean;
   onActivate?: () => void;
 };
 
@@ -60,6 +62,7 @@ export const ChordControls = forwardRef<ChordHandle, Props>(function ChordContro
     onBackspace,
     onClearDraft,
     onEnter,
+    acceptEnter = false,
     onActivate,
   },
   ref,
@@ -79,6 +82,7 @@ export const ChordControls = forwardRef<ChordHandle, Props>(function ChordContro
     onBackspace,
     onClearDraft,
     onEnter,
+    acceptEnter,
   });
   useImperativeHandle(ref, () => chord.api.current);
   useEffect(() => {
@@ -89,8 +93,7 @@ export const ChordControls = forwardRef<ChordHandle, Props>(function ChordContro
   const previewMask = maskFromDots(chord.previewDots);
   const pending = chord.previewDots.length > 0 ? table.byMask.get(previewMask) : undefined;
   const shownMask = chord.previewDots.length > 0 ? previewMask : restMask;
-  const shownLabel =
-    revealPending && chord.previewDots.length > 0 ? (pending?.char ?? "") : "";
+  const shownLabel = revealPending && chord.previewDots.length > 0 ? (pending?.char ?? "") : "";
   const tempoLabel = PRESS_TEMPOS.find((entry) => entry.ms === tempo)?.label ?? "Immédiat";
   const status = chord.unknown
     ? "Accord inconnu."
@@ -128,7 +131,10 @@ export const ChordControls = forwardRef<ChordHandle, Props>(function ChordContro
       }}
       className="flex flex-col gap-3 outline-none"
     >
-      <p className="flex h-16 items-center justify-center text-center text-lg text-muted" aria-live="polite">
+      <p
+        className="flex h-16 items-center justify-center text-center text-lg text-muted"
+        aria-live="polite"
+      >
         {status}
       </p>
       <div key={shakeKey} className={cx("flex justify-center", shake && "shake")}>

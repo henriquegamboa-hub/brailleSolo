@@ -1,4 +1,4 @@
-/** Familles utilisées pour filtrer les drills de caractères. */
+/** Familles de signes. L'espace n'est pas une famille : il reste dans le texte. */
 export type CharGroup = "lower" | "upper" | "accent" | "digit" | "punct" | "symbol" | "space";
 
 export type PracticeMode = "write" | "read" | "train";
@@ -14,7 +14,7 @@ export type ErrorBehavior = "block" | "correct";
 export type TextLength = "short" | "medium" | "long";
 /** Lecture : points, numéros, ou les deux. */
 export type ReadView = "dots" | "codes" | "both";
-/** Lecture par caractère : valider dès la frappe, ou avec Entrée. */
+/** Valider dès le signe, ou avec Entrée. Vaut pour les caractères et le texte. */
 export type ReadCommit = "auto" | "enter";
 
 export type BrailleEntry = {
@@ -48,7 +48,10 @@ export type SessionConfig = {
   tableId: string;
   behavior: ErrorBehavior;
   warn: boolean;
+  /** Tirage de caractères isolés. */
   groups: CharGroup[];
+  /** Texte aléatoire. L'espace reste, même s'il n'est pas coché. */
+  textGroups: CharGroup[];
   charCount: 10 | 20 | 40;
   textLength: TextLength;
   importText: string;
@@ -57,8 +60,12 @@ export type SessionConfig = {
   encodeTouched: boolean;
   tempo: number;
   readView: ReadView;
-  /** Lecture par caractère. Le texte attend toujours Entrée. */
+  /** Lecture : dès le signe, ou avec Entrée. Caractères et texte. */
   readCommit: ReadCommit;
+  /** Écriture : dès l'accord, ou avec Entrée. Caractères et texte. */
+  writeCommit: ReadCommit;
+  /** Annonces du navigateur. Écriture : signe ou mot complet. Lecture : points, et le mot en texte. */
+  speech: boolean;
 };
 
 export type DrillItem = {
@@ -95,7 +102,6 @@ export type SessionState = {
   index: number;
   draftMask: number;
   draftText: string;
-  /** Vrai juste après un retour sur une cellule : un Backspace vide ne saute pas encore. */
   holding: boolean;
   answers: (Given | null)[];
   wrongAttempts: number;
@@ -110,6 +116,8 @@ export type SessionState = {
    */
   correctUntil: number | null;
   misses: Miss[];
+  /** Erreurs déjà commises sur chaque signe. Sert à révéler l'attendu après deux essais. */
+  missByIndex: number[];
   notice: Notice | null;
   startedAt: number;
   endedAt: number | null;
