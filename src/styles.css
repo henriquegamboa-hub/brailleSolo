@@ -270,3 +270,12 @@ button.chord-key[data-down="1"]:disabled {
   cursor: default;
   opacity: 1;
 }
+
+/* Bouton d'action en confirmation : fond gris, texte blanc. */
+button.btn[data-flash="1"]:disabled {
+  cursor: default;
+  opacity: 1;
+  border-color: #6f6a64;
+  background: #6f6a64;
+  color: #fff;
+}
