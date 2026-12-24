@@ -432,6 +432,9 @@ export function BrailleApp() {
                             <h2 id="about-title" className="title font-serif text-6xl leading-none">
                               À propos
                             </h2>
+                            <p className="mt-2 text-lg text-muted">
+                              v{__APP_VERSION__} ({__GIT_COMMIT__}) · {__BUILD_DATE__}
+                            </p>
                             <div className="mt-4 flex flex-col gap-3 text-xl leading-relaxed">
                               <p>
                                 BrailleSolo sert à s'entraîner au braille, seul, dans le navigateur.
@@ -447,9 +450,6 @@ export function BrailleApp() {
                                 notées restent dans le navigateur.
                               </p>
                             </div>
-                            <p className="mt-4 text-lg text-muted">
-                              v{__APP_VERSION__} ({__GIT_COMMIT__})
-                            </p>
                           </DocButton>
                           <DocButton
                             label="Utilisation"
