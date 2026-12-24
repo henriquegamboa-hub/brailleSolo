@@ -16,13 +16,6 @@ const CODE_TO_DOT: Record<string, number> = Object.fromEntries(
 /** Ignore une Entrée collée au relâchement, qui validerait la cellule suivante vide. */
 const ENTER_GUARD_MS = 300;
 
-export type ChordHandle = {
-  /** Points affichés, puis remise à zéro. Le relâchement qui suit ne valide pas une seconde fois. */
-  take(): number[];
-  /** Efface l'accord en cours. Faux s'il n'y avait rien. */
-  clearIfAny(): boolean;
-};
-
 type Options = {
   listen: boolean;
   mode: EncodeMode;
@@ -438,6 +431,5 @@ export function useChordInput(options: Options) {
     releaseSource,
     encodeToggles,
     cancelGesture,
-    api,
   };
 }

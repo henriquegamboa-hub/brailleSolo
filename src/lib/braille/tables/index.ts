@@ -13,8 +13,6 @@ import { igel } from "./igel";
  */
 export const TABLES: readonly BrailleTable[] = [igel];
 
-export const DEFAULT_TABLE_ID = igel.id;
-
 export function getTable(id: string): BrailleTable {
   return TABLES.find((table) => table.id === id) ?? TABLES[0]!;
 }

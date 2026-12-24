@@ -1,14 +1,12 @@
-import { cx } from "./cx";
-
 /** BS en table Igel : B = 1 2 7, S = 2 3 4 7. */
 const CELLS = [
   [1, 2, 7],
   [2, 3, 4, 7],
 ] as const;
 
-export function Mark({ className }: { className?: string }) {
+export function Mark() {
   return (
-    <svg viewBox="0 0 72 64" className={cx("h-10 w-11", className)} aria-hidden="true">
+    <svg viewBox="0 0 72 64" className="h-10 w-11" aria-hidden="true">
       {CELLS.map((lit, cell) =>
         [0, 1, 2, 3].flatMap((row) =>
           [0, 1].map((col) => {

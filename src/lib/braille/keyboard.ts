@@ -8,7 +8,7 @@
  * et `localStorage` la garde pour la visite suivante.
  * Tant qu'aucune disposition n'est connue : QWERTY, A S D F J K L ;
  */
-export type KeyBinding = {
+type KeyBinding = {
   /** `KeyboardEvent.code` de la touche physique. */
   code: string;
   /** Repli QWERTY, tant que la disposition réelle est inconnue. */
@@ -29,11 +29,11 @@ export const KEY_BINDINGS: readonly KeyBinding[] = [
 
 const BY_CODE = new Map<string, KeyBinding>(KEY_BINDINGS.map((b) => [b.code, b]));
 
-export const QWERTY_LEGEND: Record<string, string> = Object.fromEntries(
+const QWERTY_LEGEND: Record<string, string> = Object.fromEntries(
   KEY_BINDINGS.map((key) => [key.code, key.label]),
 );
 
-export function shownKey(raw: string | undefined, fallback: string): string {
+function shownKey(raw: string | undefined, fallback: string): string {
   if (!raw || raw === "Dead" || [...raw].length !== 1) return fallback;
   return raw >= "a" && raw <= "z" ? raw.toUpperCase() : raw;
 }
@@ -51,7 +51,7 @@ type LayoutKeyboard = {
   removeEventListener?(type: "layoutchange", listener: () => void): void;
 };
 
-export function layoutKeyboard(): LayoutKeyboard | null {
+function layoutKeyboard(): LayoutKeyboard | null {
   if (typeof navigator === "undefined") return null;
   const keyboard = (navigator as Navigator & { keyboard?: Partial<LayoutKeyboard> }).keyboard;
   if (!keyboard || typeof keyboard.getLayoutMap !== "function") return null;
@@ -160,7 +160,7 @@ function publishKeyLegend(next: Record<string, string>): void {
   for (const listener of [...listeners]) listener();
 }
 
-export function legendFromLayoutMap(map: {
+function legendFromLayoutMap(map: {
   get(code: string): string | undefined;
 }): Record<string, string> {
   const next: Record<string, string> = {};
@@ -212,19 +212,4 @@ export function watchLayoutLegend(): () => void {
     if (listen) keyboard.removeEventListener?.("layoutchange", read);
     else window.removeEventListener("focus", read);
   };
-}
-
-export function bindingForDot(dot: number): KeyBinding | undefined {
-  return KEY_BINDINGS.find((b) => b.dot === dot);
-}
-
-/** Retourne le point 1–8, ou null si la touche n'est pas une touche braille. */
-export function dotFromKeyboardEvent(event: {
-  code: string;
-  ctrlKey: boolean;
-  metaKey: boolean;
-  altKey: boolean;
-}): number | null {
-  if (event.ctrlKey || event.metaKey || event.altKey) return null;
-  return BY_CODE.get(event.code)?.dot ?? null;
 }

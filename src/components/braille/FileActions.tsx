@@ -53,10 +53,10 @@ export function FileActions({
   copyTitle: string;
   onCopy: () => void | Promise<void>;
   disabled: boolean;
-  saveTitle?: string;
-  onSave?: () => void;
-  exportTitle?: string;
-  onExport?: () => void;
+  saveTitle: string;
+  onSave: () => void;
+  exportTitle: string;
+  onExport: () => void;
   className?: string;
 }) {
   const [flash, setFlash] = useState<Flash | null>(null);
@@ -99,32 +99,28 @@ export function FileActions({
         flashing={flash === "copy"}
         onClick={() => void copy()}
       />
-      {onSave ? (
-        <ActionButton
-          label="Sauvegarder"
-          flashLabel="ZIP"
-          title={saveTitle}
-          disabled={disabled}
-          flashing={flash === "save"}
-          onClick={() => {
-            onSave();
-            show("save");
-          }}
-        />
-      ) : null}
-      {onExport ? (
-        <ActionButton
-          label="Exporter"
-          flashLabel="PDF"
-          title={exportTitle}
-          disabled={disabled}
-          flashing={flash === "export"}
-          onClick={() => {
-            onExport();
-            show("export");
-          }}
-        />
-      ) : null}
+      <ActionButton
+        label="Sauvegarder"
+        flashLabel="ZIP"
+        title={saveTitle}
+        disabled={disabled}
+        flashing={flash === "save"}
+        onClick={() => {
+          onSave();
+          show("save");
+        }}
+      />
+      <ActionButton
+        label="Exporter"
+        flashLabel="PDF"
+        title={exportTitle}
+        disabled={disabled}
+        flashing={flash === "export"}
+        onClick={() => {
+          onExport();
+          show("export");
+        }}
+      />
       <span className="sr-only" aria-live="polite">
         {flash === "copy" ? "Copié" : null}
         {flash === "save" ? "ZIP" : null}

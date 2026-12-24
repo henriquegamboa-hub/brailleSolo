@@ -1,8 +1,9 @@
 import { DOT_GRID, hasDot, pointsCode } from "./dots";
-import { displayChar } from "./format";
+import { downloadBlob } from "./files";
+import { cellsOf, displayChar } from "./format";
 import type { BrailleTable } from "./types";
 
-export type PdfTheme = "dark" | "light";
+type PdfTheme = "dark" | "light";
 
 type Rgb = readonly [number, number, number];
 
@@ -151,7 +152,7 @@ type Cell = {
 };
 
 function cellsFor(text: string, table: BrailleTable): Cell[] {
-  return [...text.normalize("NFC")].map((char) => ({
+  return cellsOf(text).map((char) => ({
     char,
     mask: table.byChar.get(char)?.mask ?? null,
   }));
@@ -269,7 +270,7 @@ function assemblePdf(streams: string[]): Blob {
 }
 
 /** PDF A4 : le texte en haut, puis chaque cellule avec le signe et le code. */
-export function trainingPdf(text: string, table: BrailleTable, theme: PdfTheme): Blob {
+function trainingPdf(text: string, table: BrailleTable, theme: PdfTheme): Blob {
   const palette = PALETTES[theme];
   const cells = cellsFor(text, table);
   const lines = wrapText(text, 16, PAGE_W - MARGIN * 2);
@@ -294,4 +295,10 @@ export function trainingPdf(text: string, table: BrailleTable, theme: PdfTheme):
     if (index >= cells.length) break;
   }
   return assemblePdf(streams);
+}
+
+/** PDF du texte, dans les couleurs du thème affiché. */
+export function downloadPdf(stem: string, text: string, table: BrailleTable): void {
+  const theme: PdfTheme = document.documentElement.dataset.theme === "light" ? "light" : "dark";
+  downloadBlob(`${stem}.pdf`, trainingPdf(text, table, theme));
 }

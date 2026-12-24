@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { pointsCode, pointsLabel } from "@/lib/braille/dots";
-import { trainingPdf } from "@/lib/braille/exportPdf";
-import { brailleCodes, downloadBlob, zipStore } from "@/lib/braille/files";
+import { downloadPdf } from "@/lib/braille/exportPdf";
+import { downloadZip, fileActionTitles } from "@/lib/braille/files";
 import { displayChar, formatDuration, formatInt } from "@/lib/braille/format";
 import { levelById } from "@/lib/braille/levels";
 import { cancelSpeech, practiceCue, speak, useSpokenCue } from "@/lib/braille/speech";
 import { charFeedback, feedbackSnap, playError, playOk, unlockSounds } from "@/lib/braille/sound";
 import { getTable } from "@/lib/braille/tables";
-import type { EncodeMode, ReadView, SessionState } from "@/lib/braille/types";
+import type { BrailleTable, EncodeMode, Given, ReadView, SessionState } from "@/lib/braille/types";
 import { BrailleCell } from "./BrailleCell";
 import { ChordControls } from "./ChordControls";
 import { FileActions } from "./FileActions";
@@ -115,7 +115,6 @@ export function SessionScreen({
     write,
     session.notice?.nonce,
     session.notice?.blocking,
-    session.config.content,
     session.config.readCommit,
     session.draftText,
   ]);
@@ -217,36 +216,18 @@ export function SessionScreen({
       ? levelById(session.config.levelId)
       : undefined;
 
-  async function copyWritten() {
-    await navigator.clipboard.writeText(outputText);
-  }
-
-  function saveWritten() {
-    downloadBlob(
-      `${stem}.zip`,
-      zipStore([
-        { name: `${stem}.txt`, content: `${outputText}\n` },
-        { name: `${stem}.dot`, content: brailleCodes(outputText, table) },
-      ]),
-    );
-  }
-
-  function exportWritten() {
-    const theme = document.documentElement.dataset.theme === "light" ? "light" : "dark";
-    downloadBlob(`${stem}.pdf`, trainingPdf(outputText, table, theme));
-  }
-
+  const titles = fileActionTitles(stem);
   const writtenButtons = (
     <div className="flex justify-center">
       <FileActions
         className=""
         copyTitle="Copier le texte écrit."
-        saveTitle={`Enregistre ${stem}.zip : ${stem}.txt en UTF-8 et ${stem}.dot, les codes des cellules.`}
-        exportTitle={`Exporte ${stem}.pdf : le texte, puis les cellules avec le signe et le code.`}
+        saveTitle={titles.saveTitle}
+        exportTitle={titles.exportTitle}
         disabled={outputText === ""}
-        onCopy={() => copyWritten()}
-        onSave={saveWritten}
-        onExport={exportWritten}
+        onCopy={() => navigator.clipboard.writeText(outputText)}
+        onSave={() => downloadZip(stem, outputText, table)}
+        onExport={() => downloadPdf(stem, outputText, table)}
       />
     </div>
   );
@@ -266,7 +247,6 @@ export function SessionScreen({
               <span>Quitter ?</span>
               <button
                 type="button"
-                data-action="quit"
                 title="Quitter sans garder de score."
                 onClick={onAbandon}
                 className="btn min-h-9 rounded-md px-2.5 text-lg font-semibold"
@@ -336,9 +316,7 @@ export function SessionScreen({
             </p>
           ) : session.config.writeCommit === "enter" ? (
             <p className="text-muted">
-              {session.draftMask !== 0 && !session.holding
-                ? "Entrée valide le signe."
-                : "Formez le signe, puis Entrée."}
+              {session.draftMask !== 0 ? "Entrée valide le signe." : "Formez le signe, puis Entrée."}
             </p>
           ) : null}
         </div>
@@ -457,7 +435,6 @@ export function SessionScreen({
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
-              data-action="backspace"
               title="Revenir au signe précédent pour le corriger."
               onClick={onBackspace}
               className="btn min-h-12 rounded-md text-lg font-medium"
@@ -466,7 +443,6 @@ export function SessionScreen({
             </button>
             <button
               type="button"
-              data-action="finish"
               title="Terminer et afficher le résultat."
               onClick={onFinish}
               className="btn min-h-12 rounded-md text-lg font-semibold"
@@ -480,23 +456,24 @@ export function SessionScreen({
   );
 }
 
-function producedText(
-  session: SessionState,
-  table: ReturnType<typeof getTable>,
-  draft: string,
-): string {
+function givenChar(answer: Given, write: boolean, table: BrailleTable): string | null {
+  if (write) {
+    if (answer.givenMask == null) return null;
+    return answer.givenMask === 0 ? " " : (table.byMask.get(answer.givenMask)?.char ?? "·");
+  }
+  return answer.givenText ?? "";
+}
+
+function producedText(session: SessionState, table: BrailleTable, draft: string): string {
   const write = session.config.mode === "write";
   let text = "";
   const end = Math.min(session.index, session.answers.length);
   for (let i = 0; i < end; i++) {
     const answer = session.answers[i];
     if (!answer) continue;
-    if (write) {
-      if (answer.givenMask == null) continue;
-      text += answer.givenMask === 0 ? " " : (table.byMask.get(answer.givenMask)?.char ?? "·");
-    } else {
-      text += answer.givenText ?? "";
-    }
+    const piece = givenChar(answer, write, table);
+    if (piece == null) continue;
+    text += piece;
   }
   if (write && session.draftMask !== 0) {
     text += table.byMask.get(session.draftMask)?.char ?? "";
@@ -606,13 +583,8 @@ function WrittenLine({ session }: { session: SessionState }) {
   for (let i = 0; i < end; i++) {
     const answer = session.answers[i];
     if (!answer) continue;
-    let text = "";
-    if (write) {
-      if (answer.givenMask == null) continue;
-      text = answer.givenMask === 0 ? " " : (table.byMask.get(answer.givenMask)?.char ?? "·");
-    } else {
-      text = answer.givenText ?? "";
-    }
+    const text = givenChar(answer, write, table);
+    if (text == null) continue;
     pieces.push({ text, wrong: session.config.warn && !answer.correct });
   }
   const draft = !write && session.index < session.items.length ? session.draftText : "";

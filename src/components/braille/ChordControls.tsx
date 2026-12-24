@@ -1,13 +1,11 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { maskFromDots, pointsCode } from "@/lib/braille/dots";
 import { ENCODE_MODES, IDLE_HINT, PRESS_TEMPOS } from "@/lib/braille/encode";
 import { KEY_BINDINGS, chordKeyLine } from "@/lib/braille/keyboard";
 import type { BrailleTable, EncodeMode } from "@/lib/braille/types";
 import { BrailleCell } from "./BrailleCell";
 import { cx } from "./cx";
-import { useChordInput, type ChordHandle } from "./useChordInput";
-
-export type { ChordHandle };
+import { useChordInput } from "./useChordInput";
 
 type Props = {
   id?: string;
@@ -40,33 +38,30 @@ type Props = {
   onActivate?: () => void;
 };
 
-export const ChordControls = forwardRef<ChordHandle, Props>(function ChordControls(
-  {
-    id,
-    scope,
-    mode,
-    tempo,
-    table,
-    restMask = 0,
-    large = false,
-    shake = false,
-    shakeKey = 0,
-    revealPending = false,
-    showCode = false,
-    ariaLabel,
-    autoFocus = false,
-    onCommit,
-    onUnknown,
-    onPreview,
-    onSpace,
-    onBackspace,
-    onClearDraft,
-    onEnter,
-    acceptEnter = false,
-    onActivate,
-  },
-  ref,
-) {
+export function ChordControls({
+  id,
+  scope,
+  mode,
+  tempo,
+  table,
+  restMask = 0,
+  large = false,
+  shake = false,
+  shakeKey = 0,
+  revealPending = false,
+  showCode = false,
+  ariaLabel,
+  autoFocus = false,
+  onCommit,
+  onUnknown,
+  onPreview,
+  onSpace,
+  onBackspace,
+  onClearDraft,
+  onEnter,
+  acceptEnter = false,
+  onActivate,
+}: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
   const [armed, setArmed] = useState(scope === "page");
   const listen = scope === "page" || armed;
@@ -84,7 +79,6 @@ export const ChordControls = forwardRef<ChordHandle, Props>(function ChordContro
     onEnter,
     acceptEnter,
   });
-  useImperativeHandle(ref, () => chord.api.current);
   useEffect(() => {
     if (!autoFocus) return;
     rootRef.current?.focus({ preventScroll: true, focusVisible: true } as FocusOptions);
@@ -138,12 +132,7 @@ export const ChordControls = forwardRef<ChordHandle, Props>(function ChordContro
         {status}
       </p>
       <div key={shakeKey} className={cx("flex justify-center", shake && "shake")}>
-        <BrailleCell
-          mask={shownMask}
-          size={large ? "lg" : "sm"}
-          label={shownLabel}
-          testId="chord-preview"
-        />
+        <BrailleCell mask={shownMask} size={large ? "lg" : "sm"} label={shownLabel} />
       </div>
       {showCode ? (
         <p className="flex h-10 items-center justify-center text-center font-mono text-2xl">
@@ -167,8 +156,6 @@ export const ChordControls = forwardRef<ChordHandle, Props>(function ChordContro
               key={key.code}
               type="button"
               tabIndex={-1}
-              data-chord-control
-              data-testid={`dot-${key.dot}`}
               data-down={latched ? "1" : "0"}
               title={`Point ${key.dot}, touche ${legend}. Seulement en interrupteurs au bouton.`}
               aria-pressed={latched}
@@ -198,8 +185,6 @@ export const ChordControls = forwardRef<ChordHandle, Props>(function ChordContro
       {mode === "toggle-button" ? (
         <button
           type="button"
-          data-chord-control
-          data-testid="braille-encode"
           title="Encoder l'accord dont les points sont allumés."
           onPointerDown={(event) => event.preventDefault()}
           onClick={chord.encodeToggles}
@@ -215,4 +200,4 @@ export const ChordControls = forwardRef<ChordHandle, Props>(function ChordContro
       </p>
     </div>
   );
-});
+}

@@ -91,7 +91,7 @@ function isFrench(voice: { lang: string }): boolean {
 }
 
 /** Préfère une voix de femme (comme dans vis-a-vis). Ne prend pas la première voix fr-FR, souvent Eddy ou Thomas. */
-export function chooseFrenchVoice<T extends { name: string; lang: string; default?: boolean }>(
+function chooseFrenchVoice<T extends { name: string; lang: string }>(
   voices: readonly T[],
 ): T | null {
   const french = voices.filter(isFrench);
@@ -135,7 +135,7 @@ function spokenLetters(run: string): string {
 }
 
 /** Mot lu à voix haute. La ponctuation et les symboles sont nommés. */
-export function spokenWord(chars: readonly string[]): string {
+function spokenWord(chars: readonly string[]): string {
   const parts: string[] = [];
   let i = 0;
   while (i < chars.length) {
@@ -187,7 +187,7 @@ export function spokenDots(mask: number): string {
   return `points ${words.slice(0, -1).join(", ")} et ${last}`;
 }
 
-export function spokenCells(masks: readonly number[]): string {
+function spokenCells(masks: readonly number[]): string {
   return masks.map((mask) => spokenDots(mask)).join(", puis ");
 }
 

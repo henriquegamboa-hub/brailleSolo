@@ -32,7 +32,7 @@ export function TableScreen({ table }: { table: BrailleTable }) {
                         title={`${char}, ${pointsLabel(entry.mask)}`}
                         className="flex min-w-0 flex-col items-center gap-1 rounded-md border border-border bg-surface py-1"
                       >
-                        <DotGrid dots={pointList(entry.mask)} compact />
+                        <DotGrid dots={pointList(entry.mask)} />
                         <span className="font-serif text-lg leading-none">{char}</span>
                       </div>
                     );

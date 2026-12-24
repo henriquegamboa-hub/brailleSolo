@@ -398,7 +398,7 @@ export function BrailleApp() {
               }
               onClearDraft={() =>
                 setSession((current) =>
-                  current ? { ...current, draftMask: 0, holding: false, notice: null } : current,
+                  current ? { ...current, draftMask: 0, notice: null } : current,
                 )
               }
               onDraft={(text) =>
@@ -447,6 +447,9 @@ export function BrailleApp() {
                                 notées restent dans le navigateur.
                               </p>
                             </div>
+                            <p className="mt-4 text-lg text-muted">
+                              v{__APP_VERSION__} ({__GIT_COMMIT__})
+                            </p>
                           </DocButton>
                           <DocButton
                             label="Utilisation"

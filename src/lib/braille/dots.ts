@@ -1,6 +1,3 @@
-/** Point 1 en haut à gauche, point 8 en bas à droite. Ordre d'affichage de la cellule. */
-export const DOT_ORDER = [1, 2, 3, 4, 5, 6, 7, 8] as const;
-
 /** Ordre visuel : colonne gauche (1 2 3 7) puis droite, lu en lignes. */
 export const DOT_GRID = [1, 4, 2, 5, 3, 6, 7, 8] as const;
 
@@ -31,9 +28,4 @@ export function pointsLabel(mask: number): string {
 export function pointsCode(mask: number): string {
   const pts = pointList(mask);
   return pts.length === 0 ? "—" : pts.join("-");
-}
-
-/** Glyphe Unicode braille (U+2800 + masque). L'ordre des bits Unicode = points 1 à 8. */
-export function toBrailleChar(mask: number): string {
-  return String.fromCodePoint(0x2800 + (mask & 0xff));
 }

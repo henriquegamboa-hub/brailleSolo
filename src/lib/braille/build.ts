@@ -2,7 +2,7 @@ import { applyLevel, levelById } from "./levels";
 import type { BrailleTable, CharGroup, DrillItem, SessionConfig } from "./types";
 import { SENTENCES } from "./corpus";
 
-export type BuildResult =
+type BuildResult =
   { ok: true; items: DrillItem[]; dropped: string[] } | { ok: false; error: string };
 
 const TEXT_TARGETS: Record<SessionConfig["textLength"], number> = {
@@ -11,7 +11,7 @@ const TEXT_TARGETS: Record<SessionConfig["textLength"], number> = {
   long: 220,
 };
 
-export function normalizeText(raw: string): string {
+function normalizeText(raw: string): string {
   return raw
     .replaceAll("\u00a0", " ")
     .replaceAll("\u202f", " ")
