@@ -32,7 +32,7 @@ const PLACED = new Set(
     .filter((char): char is string => char !== null),
 );
 
-export type ChartSection = { label: string; rows: (string | null)[][] };
+type ChartSection = { label: string; rows: (string | null)[][] };
 
 function extraRows(signs: BrailleEntry[]): (string | null)[][] {
   const rows: (string | null)[][] = [];

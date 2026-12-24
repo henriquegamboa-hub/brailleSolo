@@ -102,7 +102,6 @@ export type SessionState = {
   index: number;
   draftMask: number;
   draftText: string;
-  holding: boolean;
   answers: (Given | null)[];
   wrongAttempts: number;
   corrections: number;

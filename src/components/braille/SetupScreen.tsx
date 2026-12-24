@@ -4,6 +4,7 @@ import { formatInt } from "@/lib/braille/format";
 import { LEVELS, isLevelOpen, isLevelPassed, levelById } from "@/lib/braille/levels";
 import { getTable, TABLES } from "@/lib/braille/tables";
 import type { CharGroup, LevelPass, SessionConfig } from "@/lib/braille/types";
+import { ToggleSwitch } from "./ToggleSwitch";
 import { cx } from "./cx";
 
 const GROUPS: { id: CharGroup; label: string; title: string }[] = [
@@ -510,75 +511,35 @@ export function SetupScreen({
               ]}
             />
 
-            <button
-              type="button"
-              role="switch"
+            <ToggleSwitch
               title="Montrer ou cacher l'erreur dès la saisie."
-              aria-checked={config.warn}
-              onClick={() => onChange({ warn: !config.warn })}
-              className="btn flex min-h-11 items-center justify-between gap-4 rounded-md px-3 py-3 text-left"
-            >
-              <span>
-                <span className="block text-lg font-medium">Avertissement d'erreur</span>
-                <span className="mt-1 block text-base leading-snug text-white/80">
-                  {config.warn
-                    ? config.speech
-                      ? "Rouge immédiat. La bonne réponse après deux erreurs sur le même signe. Un son clair si c'est juste, grave en cas d'erreur."
-                      : "Rouge immédiat. La bonne réponse s'affiche après deux erreurs sur le même signe."
-                    : "Aucune indication. En mode bloquant : « réessayez », sans la solution."}
-                </span>
-              </span>
-              <span
-                className={cx(
-                  "relative h-7 w-12 shrink-0 rounded-full p-0.5",
-                  config.warn ? "bg-white/25" : "bg-black/40",
-                )}
-                aria-hidden="true"
-              >
-                <span
-                  className={cx(
-                    "block size-6 rounded-full transition-transform",
-                    config.warn ? "translate-x-5 bg-white" : "bg-white/55",
-                  )}
-                />
-              </span>
-            </button>
+              checked={config.warn}
+              onToggle={() => onChange({ warn: !config.warn })}
+              label="Avertissement d'erreur"
+              hint={
+                config.warn
+                  ? config.speech
+                    ? "Rouge immédiat. La bonne réponse après deux erreurs sur le même signe. Un son clair si c'est juste, grave en cas d'erreur."
+                    : "Rouge immédiat. La bonne réponse s'affiche après deux erreurs sur le même signe."
+                  : "Aucune indication. En mode bloquant : « réessayez », sans la solution."
+              }
+            />
           </>
         ) : null}
 
-        <button
-          type="button"
-          role="switch"
+        <ToggleSwitch
           title="Activer ou couper les annonces vocales. Le choix est conservé."
-          aria-checked={config.speech}
-          onClick={() => onChange({ speech: !config.speech })}
-          className="btn flex min-h-11 items-center justify-between gap-4 rounded-md px-3 py-3 text-left"
-        >
-          <span>
-            <span className="block text-lg font-medium">Sortie vocale</span>
-            <span className="mt-1 block text-base leading-snug text-white/80">
-              {config.speech
-                ? config.warn && config.mode !== "train"
-                  ? "Écriture : signe ou mot complet. Lecture : points, et le mot en texte. Un son clair si c'est juste, grave en cas d'erreur."
-                  : "Écriture : signe ou mot complet. Lecture : points, et le mot en texte."
-                : "Coupée."}
-            </span>
-          </span>
-          <span
-            className={cx(
-              "relative h-7 w-12 shrink-0 rounded-full p-0.5",
-              config.speech ? "bg-white/25" : "bg-black/40",
-            )}
-            aria-hidden="true"
-          >
-            <span
-              className={cx(
-                "block size-6 rounded-full transition-transform",
-                config.speech ? "translate-x-5 bg-white" : "bg-white/55",
-              )}
-            />
-          </span>
-        </button>
+          checked={config.speech}
+          onToggle={() => onChange({ speech: !config.speech })}
+          label="Sortie vocale"
+          hint={
+            config.speech
+              ? config.warn && config.mode !== "train"
+                ? "Écriture : signe ou mot complet. Lecture : points, et le mot en texte. Un son clair si c'est juste, grave en cas d'erreur."
+                : "Écriture : signe ou mot complet. Lecture : points, et le mot en texte."
+              : "Coupée."
+          }
+        />
 
         <p className="text-lg leading-relaxed text-muted">
           {onLevels

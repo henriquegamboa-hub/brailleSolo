@@ -1,15 +1,15 @@
 import { Fragment, type ReactNode, useState } from "react";
 import { maskFromDots, pointsCode } from "@/lib/braille/dots";
-import { brailleCodes, cellsOf, downloadBlob, zipStore } from "@/lib/braille/files";
-import { displayChar } from "@/lib/braille/format";
+import { downloadPdf } from "@/lib/braille/exportPdf";
+import { brailleCodes, downloadZip, fileActionTitles } from "@/lib/braille/files";
+import { cellsOf, displayChar } from "@/lib/braille/format";
 import { growingCue, spokenChar, spokenDots, useSpokenCue } from "@/lib/braille/speech";
-import { trainingPdf } from "@/lib/braille/exportPdf";
 import { getTable } from "@/lib/braille/tables";
 import type { BrailleTable, EncodeMode } from "@/lib/braille/types";
 import { BrailleCell } from "./BrailleCell";
 import { ChordControls } from "./ChordControls";
 import { FileActions } from "./FileActions";
-import { cx } from "./cx";
+import { ToggleSwitch } from "./ToggleSwitch";
 
 const TEXT_LIMIT = 40;
 
@@ -26,13 +26,11 @@ function TrainRow({
     input: ReactNode;
     output: ReactNode;
     inputActions?: ReactNode;
-    outputActions?: ReactNode;
   }[];
 }) {
   const wide = pairs.length > 1;
   const outputBox = (pair: (typeof pairs)[number]) => (
     <div>
-      {pair.outputActions}
       <div className="flex min-h-48 items-center justify-center rounded-md border border-line bg-paper px-3 py-6">
         {pair.output}
       </div>
@@ -210,25 +208,6 @@ export function TrainScreen({
   const cue = trainCue(zone, pulse, committed, typedChar, brailleText, standard, table);
   useSpokenCue(speech, cue.key, cue.text);
 
-  async function copyValue(value: string) {
-    await navigator.clipboard.writeText(value);
-  }
-
-  function saveText(stem: string, text: string) {
-    downloadBlob(
-      `${stem}.zip`,
-      zipStore([
-        { name: `${stem}.txt`, content: `${text}\n` },
-        { name: `${stem}.dot`, content: brailleCodes(text, table) },
-      ]),
-    );
-  }
-
-  function exportPdf(stem: string, text: string) {
-    const theme = document.documentElement.dataset.theme === "light" ? "light" : "dark";
-    downloadBlob(`${stem}.pdf`, trainingPdf(text, table, theme));
-  }
-
   function sideActions({
     stem,
     text,
@@ -242,21 +221,21 @@ export function TrainScreen({
     copyTitle: string;
     disabled: boolean;
   }) {
+    const titles = fileActionTitles(stem);
     return (
       <FileActions
         copyTitle={copyTitle}
-        saveTitle={`Enregistre ${stem}.zip : ${stem}.txt en UTF-8 et ${stem}.dot, les codes des cellules.`}
-        exportTitle={`Exporte ${stem}.pdf : le texte, puis les cellules avec le signe et le code.`}
+        saveTitle={titles.saveTitle}
+        exportTitle={titles.exportTitle}
         disabled={disabled}
-        onCopy={() => copyValue(copied)}
-        onSave={() => saveText(stem, text)}
-        onExport={() => exportPdf(stem, text)}
+        onCopy={() => navigator.clipboard.writeText(copied)}
+        onSave={() => downloadZip(stem, text, table)}
+        onExport={() => downloadPdf(stem, text, table)}
       />
     );
   }
 
   const signText = sign?.char ?? "";
-  const glyphText = typedChar;
 
   function focusZone(next: TrainZone) {
     setZone(next);
@@ -287,37 +266,17 @@ export function TrainScreen({
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-4">
         <h1 className="title font-serif text-7xl leading-none">Entraînement</h1>
-        <button
-          type="button"
-          role="switch"
+        <ToggleSwitch
           title="Couper ou réactiver la sortie vocale. Le choix est conservé."
-          aria-checked={speech}
-          onClick={() => onSpeech(!speech)}
-          className="btn flex min-h-11 items-center justify-between gap-4 rounded-md px-3 py-3 text-left"
-        >
-          <span>
-            <span className="block text-lg font-medium">Sortie vocale</span>
-            <span className="mt-1 block text-base leading-snug text-white/80">
-              {speech
-                ? "Dit le signe ou les points. En texte, le mot complet à la fin du mot."
-                : "Coupée."}
-            </span>
-          </span>
-          <span
-            className={cx(
-              "relative h-7 w-12 shrink-0 rounded-full p-0.5",
-              speech ? "bg-white/25" : "bg-black/40",
-            )}
-            aria-hidden="true"
-          >
-            <span
-              className={cx(
-                "block size-6 rounded-full transition-transform",
-                speech ? "translate-x-5 bg-white" : "bg-white/55",
-              )}
-            />
-          </span>
-        </button>
+          checked={speech}
+          onToggle={() => onSpeech(!speech)}
+          label="Sortie vocale"
+          hint={
+            speech
+              ? "Dit le signe ou les points. En texte, le mot complet à la fin du mot."
+              : "Coupée."
+          }
+        />
       </div>
 
       <TrainRow
@@ -408,8 +367,8 @@ export function TrainScreen({
             ),
             inputActions: sideActions({
               stem: "entrainement-clavier-caractere",
-              text: glyphText,
-              copied: glyphText,
+              text: typedChar,
+              copied: typedChar,
               copyTitle: "Copier le caractère.",
               disabled: typedChar === "",
             }),

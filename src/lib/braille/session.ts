@@ -1,5 +1,5 @@
 import { maskFromDots } from "./dots";
-import { displayChar } from "./format";
+import { cellsOf, displayChar } from "./format";
 import { getTable } from "./tables";
 import type { DrillItem, Given, Notice, SessionConfig, SessionState } from "./types";
 
@@ -11,7 +11,6 @@ export function freshSession(config: SessionConfig, items: DrillItem[]): Session
     index: 0,
     draftMask: 0,
     draftText: "",
-    holding: false,
     answers: Array.from({ length: items.length }, () => null as Given | null),
     wrongAttempts: 0,
     corrections: 0,
@@ -30,17 +29,13 @@ function atEnd(state: SessionState): boolean {
   return state.endedAt !== null || state.index >= state.items.length;
 }
 
-function graphemes(text: string): string[] {
-  return [...text.normalize("NFC")];
-}
-
 /** Caractère à valider tout de suite, ou null si la saisie n'est pas encore un nouveau signe. */
 function autoGrapheme(previous: string, text: string): string | null {
   const nextNorm = text.normalize("NFC");
   if (nextNorm === previous.normalize("NFC")) return null;
-  const next = graphemes(nextNorm);
+  const next = cellsOf(nextNorm);
   if (next.length === 0) return null;
-  const prev = graphemes(previous);
+  const prev = cellsOf(previous);
   if (next.length === prev.length + 1 && next.slice(0, -1).every((ch, i) => ch === prev[i])) {
     return next[next.length - 1] ?? null;
   }
@@ -50,7 +45,7 @@ function autoGrapheme(previous: string, text: string): string | null {
 
 export function applyDraft(state: SessionState, text: string): SessionState {
   if (atEnd(state) || state.config.mode !== "read") return state;
-  const drafted = { ...state, draftText: text, holding: false, notice: null };
+  const drafted = { ...state, draftText: text, notice: null };
   const auto = state.config.readCommit === "auto";
   if (!auto) return drafted;
   const grapheme = autoGrapheme(state.draftText, text);
@@ -98,14 +93,14 @@ export function applyPreview(state: SessionState, dots: number[]): SessionState 
   if (atEnd(state) || state.config.mode !== "write") return state;
   if (state.config.writeCommit === "enter") {
     if (dots.length === 0 || state.notice === null) return state;
-    return { ...state, holding: false, notice: null };
+    return { ...state, notice: null };
   }
   const draftMask = maskFromDots(dots);
   if (dots.length === 0) {
     return draftMask === state.draftMask ? state : { ...state, draftMask };
   }
   if (draftMask === state.draftMask && state.notice === null) return state;
-  return { ...state, draftMask, holding: false, notice: null };
+  return { ...state, draftMask, notice: null };
 }
 
 export function applyUnknown(state: SessionState): SessionState {
@@ -115,7 +110,6 @@ export function applyUnknown(state: SessionState): SessionState {
   return {
     ...state,
     draftMask: 0,
-    holding: false,
     notice: {
       nonce: (state.notice?.nonce ?? 0) + 1,
       tone: "bad",
@@ -137,7 +131,7 @@ export function applyChord(state: SessionState, dots: number[]): SessionState {
   }
   const mask = maskFromDots(dots);
   if (!getTable(state.config.tableId).byMask.has(mask)) return applyUnknown(state);
-  const staged = { ...state, draftMask: mask, holding: false, notice: null };
+  const staged = { ...state, draftMask: mask, notice: null };
   if (state.config.writeCommit === "enter") return staged;
   return applyCommit(staged);
 }
@@ -234,7 +228,6 @@ export function applyCommit(state: SessionState, now = Date.now()): SessionState
     index,
     draftMask: 0,
     draftText: "",
-    holding: false,
     missByIndex,
     notice:
       !correct && state.config.warn
@@ -259,10 +252,9 @@ export function applyBackspace(state: SessionState, now = Date.now()): SessionSt
   const hasDraft =
     state.index < state.items.length && (write ? state.draftMask !== 0 : state.draftText !== "");
   if (hasDraft) {
-    if (write) return { ...state, draftMask: 0, holding: false, notice: null };
-    return { ...state, draftText: state.draftText.slice(0, -1), holding: false, notice: null };
+    if (write) return { ...state, draftMask: 0, notice: null };
+    return { ...state, draftText: state.draftText.slice(0, -1), notice: null };
   }
-  if (state.holding) return { ...state, holding: false, notice: null };
   if (state.config.behavior !== "correct" || state.index === 0) return state;
   const index = state.index - 1;
   const answers = state.answers.slice();
@@ -272,7 +264,6 @@ export function applyBackspace(state: SessionState, now = Date.now()): SessionSt
     index,
     answers,
     corrections: state.corrections + 1,
-    holding: false,
     draftMask: 0,
     draftText: "",
     notice: null,
@@ -286,7 +277,7 @@ export function applyFinish(state: SessionState, now = Date.now()): SessionState
   return { ...state, ...closeAdjust(state, now), endedAt: now };
 }
 
-export type SessionStats = {
+type SessionStats = {
   elapsedMs: number;
   characters: number;
   cpm: number;

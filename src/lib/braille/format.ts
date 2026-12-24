@@ -3,6 +3,11 @@ export function displayChar(ch: string): string {
   return ch;
 }
 
+/** Une entrée par caractère, après normalisation NFC. */
+export function cellsOf(text: string): string[] {
+  return [...text.normalize("NFC")];
+}
+
 export function formatDuration(ms: number): string {
   const total = ms > 0 ? Math.max(1, Math.round(ms / 1000)) : 0;
   const h = Math.floor(total / 3600);

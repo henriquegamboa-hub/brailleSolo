@@ -1,9 +1,6 @@
 import { pointsCode } from "./dots";
+import { cellsOf } from "./format";
 import type { BrailleTable } from "./types";
-
-export function cellsOf(text: string): string[] {
-  return [...text.normalize("NFC")];
-}
 
 /**
  * Une cellule par jeton, séparés par une espace.
@@ -49,7 +46,7 @@ function dosStamp(now = new Date()): { time: number; date: number } {
 }
 
 /** Archive non compressée : un seul téléchargement, lisible partout. */
-export function zipStore(files: { name: string; content: string }[]): Blob {
+function zipStore(files: { name: string; content: string }[]): Blob {
   const encoder = new TextEncoder();
   const stamp = dosStamp();
   const locals: Uint8Array[] = [];
@@ -109,6 +106,20 @@ export function zipStore(files: { name: string; content: string }[]): Blob {
   return new Blob([packed], { type: "application/zip" });
 }
 
-export function sessionText(items: { char: string }[]): string {
-  return items.map((item) => item.char).join("");
+/** Archive ${stem}.zip : le texte UTF-8 terminé par un saut de ligne, et les codes .dot. */
+export function downloadZip(stem: string, text: string, table: BrailleTable): void {
+  downloadBlob(
+    `${stem}.zip`,
+    zipStore([
+      { name: `${stem}.txt`, content: `${text}\n` },
+      { name: `${stem}.dot`, content: brailleCodes(text, table) },
+    ]),
+  );
+}
+
+export function fileActionTitles(stem: string): { saveTitle: string; exportTitle: string } {
+  return {
+    saveTitle: `Enregistre ${stem}.zip : ${stem}.txt en UTF-8 et ${stem}.dot, les codes des cellules.`,
+    exportTitle: `Exporte ${stem}.pdf : le texte, puis les cellules avec le signe et le code.`,
+  };
 }

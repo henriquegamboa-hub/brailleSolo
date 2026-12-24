@@ -3,7 +3,7 @@ import type { LevelPass, PracticeMode, SessionConfig, TextLength } from "./types
 /** Seuil qui ouvre le niveau suivant, dans le même mode. */
 export const LEVEL_PASS = 0.9;
 
-export type LevelDef = {
+type LevelDef = {
   id: string;
   title: string;
   hint: string;
